@@ -1,0 +1,8 @@
+# Never commit plaintext ledger exports or local secrets
+data.json
+*.plain.json
+*.decrypted.json
+.env
+.env.*
+node_modules/
+.DS_Store

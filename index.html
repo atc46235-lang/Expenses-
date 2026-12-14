@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#F7F4EE" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="屋企記帳" />
+  <meta name="description" content="Anson &amp; Samantha 屋企共用 50/50 記帳與結算（瀏覽器端 AES-256-GCM 加密保護）" />
+  <title>屋企共用記帳本 · Anson &amp; Samantha</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Loading Splash (shown briefly while auto-unlocking saved passphrase) -->
+  <div id="loading-view" class="center-screen" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="loading-text">正在安全載入並解密帳本…</p>
+  </div>
+
+  <!-- Lock / Passphrase Screen -->
+  <main id="lock-view" class="center-screen hidden">
+    <section class="lock-card" aria-labelledby="lock-title">
+      <div class="lock-emblem" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="3"/>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          <circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <h1 id="lock-title" class="lock-title">屋企共用記帳本</h1>
+      <p class="lock-subtitle">Anson &amp; Samantha · 50/50 分帳</p>
+
+      <form id="unlock-form" class="unlock-form" autocomplete="on" novalidate>
+        <label class="field-label" for="passphrase-input">解鎖密碼</label>
+        <div class="password-field">
+          <input
+            id="passphrase-input"
+            name="passphrase"
+            type="password"
+            placeholder="請輸入帳本密碼"
+            autocomplete="current-password"
+            required
+          />
+          <button
+            id="toggle-password-btn"
+            type="button"
+            class="eye-btn"
+            aria-label="顯示或隱藏密碼"
+            aria-pressed="false"
+          >
+            <svg id="eye-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <svg id="eye-icon-closed" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+              <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+              <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+          </button>
+        </div>
+
+        <label class="remember-row" for="remember-checkbox">
+          <input id="remember-checkbox" type="checkbox" checked />
+          <span class="remember-text">記住密碼喺呢部手機（下次自動解鎖）</span>
+        </label>
+
+        <p id="unlock-error" class="error-banner hidden" role="alert"></p>
+
+        <button id="unlock-submit-btn" type="submit" class="primary-btn">
+          <span class="btn-label">解鎖查看帳本</span>
+        </button>
+      </form>
+
+      <p class="lock-footnote">
+        所有資料均以 AES-256-GCM 加密儲存，僅於你手機瀏覽器本地解密，密碼絕不會傳送至伺服器。
+      </p>
+    </section>
+  </main>
+
+  <!-- Main Unlocked App Shell -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <img src="icon.svg" alt="" class="brand-icon" width="32" height="32" />
+          <div class="brand-copy">
+            <h1 class="brand-title">屋企共用記帳本</h1>
+            <p id="synced-at-label" class="brand-meta">更新中…</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="refresh-btn" type="button" class="icon-btn" aria-label="重新載入最新資料" title="重新載入">
+            <svg id="refresh-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+          <button id="lock-btn" type="button" class="icon-btn" aria-label="鎖定並清除本機密碼" title="鎖定">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="11" width="16" height="10" rx="2.5"/>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Settlement Hero Card -->
+      <section id="settlement-card" class="surface-card settlement-hero" aria-label="最新結算狀態">
+        <div class="settlement-top">
+          <span id="settlement-badge" class="status-pill">50/50 結算</span>
+          <button id="copy-amount-btn" type="button" class="ghost-chip hidden">複製金額</button>
+        </div>
+        <div class="settlement-body">
+          <p id="settlement-headline" class="settlement-headline">已清數</p>
+          <p id="settlement-amount" class="settlement-amount num">HK$0.00</p>
+          <p id="settlement-subtext" class="settlement-subtext">Anson 同 Samantha 目前互不相欠</p>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-cell">
+            <span class="kpi-label">累計總消費</span>
+            <strong id="kpi-total-spent" class="kpi-value num">HK$0.00</strong>
+          </div>
+          <div class="kpi-divider" aria-hidden="true"></div>
+          <div class="kpi-cell">
+            <span class="kpi-label">每人一半</span>
+            <strong id="kpi-half-each" class="kpi-value num">HK$0.00</strong>
+          </div>
+          <div class="kpi-divider" aria-hidden="true"></div>
+          <div class="kpi-cell">
+            <span class="kpi-label">單數 / 件數</span>
+            <strong id="kpi-counts" class="kpi-value num">0 / 0</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Member Split Card -->
+      <section class="surface-card member-section" aria-label="Anson 與 Samantha 分帳明細">
+        <div class="section-head">
+          <h2 class="section-title">個人墊支與分攤</h2>
+          <span class="section-note">每人 50%</span>
+        </div>
+
+        <!-- Paid Proportion Bar -->
+        <div class="ratio-block" aria-label="已墊支比例">
+          <div class="ratio-labels">
+            <span id="ratio-anson-label" class="ratio-tag anson-text">Anson 0%</span>
+            <span id="ratio-samantha-label" class="ratio-tag samantha-text">Samantha 0%</span>
+          </div>
+          <div class="ratio-track">
+            <div id="ratio-anson-bar" class="ratio-fill anson-fill" style="width: 50%"></div>
+            <div id="ratio-samantha-bar" class="ratio-fill samantha-fill" style="width: 50%"></div>
+          </div>
+        </div>
+
+        <div class="member-grid">
+          <article class="member-tile">
+            <div class="member-head">
+              <span class="member-dot anson-dot" aria-hidden="true"></span>
+              <h3 class="member-name">Anson</h3>
+              <span id="anson-net-pill" class="net-pill">HK$0.00</span>
+            </div>
+            <dl class="member-stats">
+              <div class="stat-row">
+                <dt>已墊支</dt>
+                <dd id="anson-paid" class="num">HK$0.00</dd>
+              </div>
+              <div class="stat-row">
+                <dt>應分攤</dt>
+                <dd id="anson-share" class="num">HK$0.00</dd>
+              </div>
+              <div class="stat-row">
+                <dt>轉出 / 收到</dt>
+                <dd id="anson-transfers" class="num">$0 / $0</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="member-tile">
+            <div class="member-head">
+              <span class="member-dot samantha-dot" aria-hidden="true"></span>
+              <h3 class="member-name">Samantha</h3>
+              <span id="samantha-net-pill" class="net-pill">HK$0.00</span>
+            </div>
+            <dl class="member-stats">
+              <div class="stat-row">
+                <dt>已墊支</dt>
+                <dd id="samantha-paid" class="num">HK$0.00</dd>
+              </div>
+              <div class="stat-row">
+                <dt>應分攤</dt>
+                <dd id="samantha-share" class="num">HK$0.00</dd>
+              </div>
+              <div class="stat-row">
+                <dt>轉出 / 收到</dt>
+                <dd id="samantha-transfers" class="num">$0 / $0</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <!-- Sticky Tab Navigation -->
+      <nav class="tab-bar" role="tablist" aria-label="帳本分頁">
+        <button id="tab-receipts" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-receipts" data-tab="receipts">
+          <span>消費紀錄</span>
+          <span id="count-receipts" class="tab-count num">0</span>
+        </button>
+        <button id="tab-items" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-items" data-tab="items">
+          <span>購物明細</span>
+          <span id="count-items" class="tab-count num">0</span>
+        </button>
+        <button id="tab-transfers" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-transfers" data-tab="transfers">
+          <span>轉帳紀錄</span>
+          <span id="count-transfers" class="tab-count num">0</span>
+        </button>
+      </nav>
+
+      <!-- Panel 1: Receipts -->
+      <section id="panel-receipts" class="tab-panel" role="tabpanel" aria-labelledby="tab-receipts">
+        <div class="controls-bar">
+          <div class="search-wrap">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="receipt-search" type="search" placeholder="搜尋商戶、貨品或單號…" aria-label="搜尋消費紀錄" />
+          </div>
+          <div class="chip-row" role="group" aria-label="按付款人篩選">
+            <button type="button" class="filter-chip active" data-receipt-payer="all">全部</button>
+            <button type="button" class="filter-chip" data-receipt-payer="Anson">Anson 俾</button>
+            <button type="button" class="filter-chip" data-receipt-payer="Samantha">Samantha 俾</button>
+          </div>
+        </div>
+        <div id="receipts-list" class="card-stack"></div>
+      </section>
+
+      <!-- Panel 2: All Items -->
+      <section id="panel-items" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-items">
+        <div class="controls-bar">
+          <div class="search-wrap">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="item-search" type="search" placeholder="搜尋貨品名稱或商戶…" aria-label="搜尋購物明細" />
+          </div>
+          <div class="chip-row" role="group" aria-label="篩選購物明細">
+            <button type="button" class="filter-chip active" data-item-filter="all">全部</button>
+            <button type="button" class="filter-chip" data-item-filter="discounted">有折扣</button>
+            <button type="button" class="filter-chip" data-item-filter="Anson">Anson 俾</button>
+            <button type="button" class="filter-chip" data-item-filter="Samantha">Samantha 俾</button>
+          </div>
+        </div>
+        <div id="items-summary-bar" class="sub-summary-bar"></div>
+        <div id="items-list" class="surface-card items-card"></div>
+      </section>
+
+      <!-- Panel 3: Settlement Transfers -->
+      <section id="panel-transfers" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-transfers">
+        <div id="transfers-summary-bar" class="sub-summary-bar"></div>
+        <div id="transfers-list" class="card-stack"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>AES-256-GCM 瀏覽器本地解密 · 只讀同步檢視</p>
+    </footer>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
