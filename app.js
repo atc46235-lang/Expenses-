@@ -13,6 +13,8 @@
     itemFilter: 'all',
     itemSearch: '',
     openReceiptIds: new Set(),
+    photoUrlCache: new Map(),
+    photoPending: new Set(),
   };
 
   // DOM references
@@ -80,6 +82,11 @@
 
     transfersSummaryBar: document.getElementById('transfers-summary-bar'),
     transfersList: document.getElementById('transfers-list'),
+
+    lightbox: document.getElementById('photo-lightbox'),
+    lightboxImg: document.getElementById('lightbox-img'),
+    lightboxCaption: document.getElementById('lightbox-caption'),
+    lightboxClose: document.getElementById('lightbox-close'),
 
     toast: document.getElementById('toast'),
   };
@@ -180,6 +187,91 @@
 
     const jsonText = new TextDecoder().decode(decryptedBuf);
     return JSON.parse(jsonText);
+  }
+
+  async function decryptBinaryEnvelope(envelope, passphrase) {
+    const enc = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(passphrase),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
+    const aesKey = await crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: base64ToBytes(envelope.salt),
+        iterations: Number(envelope.iterations) || 200000,
+        hash: 'SHA-256',
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['decrypt']
+    );
+    const decryptedBuf = await crypto.subtle.decrypt(
+      {
+        name: 'AES-GCM',
+        iv: base64ToBytes(envelope.iv),
+        tagLength: 128,
+      },
+      aesKey,
+      base64ToBytes(envelope.ct)
+    );
+    return new Blob([decryptedBuf], { type: envelope.mime || 'image/jpeg' });
+  }
+
+  function clearPhotoCache() {
+    for (const url of state.photoUrlCache.values()) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // ignore
+      }
+    }
+    state.photoUrlCache.clear();
+    state.photoPending.clear();
+  }
+
+  async function loadEncryptedPhoto(photoPath) {
+    if (!photoPath || !state.passphrase) return;
+    if (state.photoUrlCache.has(photoPath) || state.photoPending.has(photoPath)) return;
+    state.photoPending.add(photoPath);
+    try {
+      const res = await fetch(`./${photoPath}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const env = await res.json();
+      const blob = await decryptBinaryEnvelope(env, state.passphrase);
+      const url = URL.createObjectURL(blob);
+      state.photoUrlCache.set(photoPath, url);
+      document
+        .querySelectorAll(`.receipt-photo-btn[data-photo-path="${CSS.escape(photoPath)}"]`)
+        .forEach((btn) => {
+          btn.innerHTML = `<img src="${url}" alt="貨品相片" loading="lazy" />`;
+        });
+    } catch {
+      document
+        .querySelectorAll(`.receipt-photo-btn[data-photo-path="${CSS.escape(photoPath)}"]`)
+        .forEach((btn) => {
+          btn.innerHTML = `<span class="photo-loading">相片載入失敗</span>`;
+        });
+    } finally {
+      state.photoPending.delete(photoPath);
+    }
+  }
+
+  function openLightbox(url, caption) {
+    if (!url || !els.lightbox) return;
+    els.lightboxImg.src = url;
+    els.lightboxCaption.textContent = caption || '';
+    els.lightbox.classList.remove('hidden');
+  }
+
+  function closeLightbox() {
+    if (!els.lightbox) return;
+    els.lightbox.classList.add('hidden');
+    els.lightboxImg.src = '';
   }
 
   function showView(viewName) {
@@ -352,6 +444,21 @@
         if (r.paymentMethod) metaNotes.push(`付款方式：${escapeHtml(r.paymentMethod)}`);
         if (r.note) metaNotes.push(`備註：${escapeHtml(r.note)}`);
 
+        const photos = Array.isArray(r.photos) ? r.photos : [];
+        const photosHtml = photos.length
+          ? `<div class="receipt-photos">${photos
+              .map((p) => {
+                const cachedUrl = state.photoUrlCache.get(p);
+                const caption = `${r.id} · ${r.merchant} (${r.date})`;
+                return `<button type="button" class="receipt-photo-btn" data-photo-path="${escapeHtml(p)}" data-photo-caption="${escapeHtml(caption)}" aria-label="放大查看相片">${
+                  cachedUrl
+                    ? `<img src="${cachedUrl}" alt="貨品相片" loading="lazy" />`
+                    : `<span class="photo-loading">解密相片中…</span>`
+                }</button>`;
+              })
+              .join('')}</div>`
+          : '';
+
         return `
           <article class="receipt-card ${isOpen ? 'is-open' : ''}" data-receipt-id="${escapeHtml(r.id)}">
             <button type="button" class="receipt-trigger" aria-expanded="${isOpen ? 'true' : 'false'}">
@@ -369,7 +476,7 @@
               </div>
               ${r.summary ? `<p class="receipt-preview">${escapeHtml(r.summary)}</p>` : ''}
               <div class="receipt-foot-row">
-                <span>共 ${r.itemCount} 件貨品</span>
+                <span>共 ${r.itemCount} 件貨品${photos.length ? `<span class="photo-pill">📷 ${photos.length} 張相</span>` : ''}</span>
                 <span class="expand-hint">
                   ${isOpen ? '收起明細' : '查看明細'}
                   <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -379,6 +486,7 @@
               </div>
             </button>
             <div class="receipt-detail ${isOpen ? '' : 'hidden'}">
+              ${photosHtml}
               <ul class="detail-item-list">${itemsHtml || '<li class="detail-item-sub">暫無逐項明細</li>'}</ul>
               ${metaNotes.length ? `<div class="receipt-extra-note">${metaNotes.map((n) => `<span>${n}</span>`).join('')}</div>` : ''}
             </div>
@@ -386,6 +494,13 @@
         `;
       })
       .join('');
+
+    // Lazily decrypt photos for currently expanded receipts
+    filtered.forEach((r) => {
+      if (state.openReceiptIds.has(r.id) && Array.isArray(r.photos)) {
+        r.photos.forEach((p) => loadEncryptedPhoto(p));
+      }
+    });
   }
 
   function renderItems() {
@@ -577,11 +692,26 @@
       state.data = null;
       state.passphrase = '';
       state.openReceiptIds.clear();
+      clearPhotoCache();
+      closeLightbox();
       clearSavedPassphrase();
       clearUnlockError();
       els.passphraseInput.value = '';
       showView('lock');
       showToast('已鎖定並清除本機密碼');
+    });
+
+    // Lightbox close handlers
+    if (els.lightboxClose) {
+      els.lightboxClose.addEventListener('click', closeLightbox);
+    }
+    if (els.lightbox) {
+      els.lightbox.addEventListener('click', (e) => {
+        if (e.target === els.lightbox) closeLightbox();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
     });
 
     // Copy pending settlement amount
@@ -615,8 +745,21 @@
       });
     });
 
-    // Expand / collapse receipt cards (delegated)
+    // Expand / collapse receipt cards & open photo lightbox (delegated)
     els.receiptsList.addEventListener('click', (e) => {
+      const photoBtn = e.target.closest('.receipt-photo-btn');
+      if (photoBtn) {
+        const photoPath = photoBtn.dataset.photoPath;
+        const caption = photoBtn.dataset.photoCaption || '';
+        const url = state.photoUrlCache.get(photoPath);
+        if (url) {
+          openLightbox(url, caption);
+        } else {
+          loadEncryptedPhoto(photoPath);
+        }
+        return;
+      }
+
       const trigger = e.target.closest('.receipt-trigger');
       if (!trigger) return;
       const card = trigger.closest('.receipt-card');

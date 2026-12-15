@@ -242,6 +242,20 @@ function main() {
     itemsByReceipt.get(item.receiptId).push(item);
   }
 
+  // Discover encrypted grocery/item photos in photos/ directory (e.g. R004_1.enc.json)
+  const photosByReceipt = new Map();
+  const photosDir = path.join(REPO_ROOT, 'photos');
+  if (fs.existsSync(photosDir)) {
+    const files = fs.readdirSync(photosDir).sort();
+    for (const file of files) {
+      const m = file.match(/^(R\d+)_\d+\.enc\.json$/i);
+      if (!m) continue;
+      const rid = m[1].toUpperCase();
+      if (!photosByReceipt.has(rid)) photosByReceipt.set(rid, []);
+      photosByReceipt.get(rid).push(`photos/${file}`);
+    }
+  }
+
   // Parse receipts (skip header row)
   const receipts = [];
   for (let i = 1; i < receiptRows.length; i++) {
@@ -265,6 +279,7 @@ function main() {
       paymentMethod: sanitizePaymentMethod(r[9]),
       note: sanitizeText(r[11]),
       items: receiptItems,
+      photos: photosByReceipt.get(id.toUpperCase()) || [],
     });
   }
 
