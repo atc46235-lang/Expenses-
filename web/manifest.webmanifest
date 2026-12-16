@@ -1,0 +1,17 @@
+{
+  "name": "屋企共用記帳本 · Anson & Samantha",
+  "short_name": "屋企記帳",
+  "description": "Anson & Samantha 50/50 屋企共用開支記帳、AI 讀單與即時結算",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F6F3",
+  "theme_color": "#1B4332",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

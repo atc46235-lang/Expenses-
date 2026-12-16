@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="屋企記帳" />
+  <meta name="theme-color" content="#1B4332" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>屋企共用記帳本 · Anson &amp; Samantha</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <!-- Password Lock Screen -->
+  <section id="lockScreen" class="lock-screen">
+    <form id="lockForm" class="lock-card">
+      <div class="lock-badge">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h1>屋企共用記帳本</h1>
+      <p>Anson &amp; Samantha 私人記帳平台 · 50/50 即時同步（每部手機只需輸入一次密碼）</p>
+      <div class="pass-wrap">
+        <input id="passInput" class="lock-input" type="password" autocomplete="current-password" placeholder="輸入解鎖密碼" required />
+        <button type="button" id="btnTogglePass" class="eye-btn" aria-label="顯示或隱藏密碼">👁️</button>
+      </div>
+      <div id="lockErr" class="lock-err"></div>
+      <button id="btnUnlock" type="submit" class="btn-primary">解鎖進入帳本</button>
+      <div class="lock-note">所有單據與相片均儲存於私人資料庫，並嚴格過濾任何信用卡資料</div>
+    </form>
+  </section>
+
+  <!-- Main App -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar">
+      <div>
+        <h1>屋企共用記帳</h1>
+        <div class="topbar-sub" id="syncStatus">連線中...</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btnRefresh" title="重新整理" aria-label="重新整理">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <button class="icon-btn" id="btnLock" title="鎖定" aria-label="鎖定">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- PAGE 1: 總覽 -->
+    <main id="page-home" class="page active">
+      <section id="heroCard" class="hero-card">
+        <div class="hero-label">最新 50/50 結算狀態</div>
+        <div class="hero-amount num" id="heroText">讀取中...</div>
+        <div class="hero-footer">
+          <span id="heroCount" class="num">共 0 張單據</span>
+          <button class="btn-mini" id="btnQuickSettle">去記平數 →</button>
+        </div>
+      </section>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">總消費金額</div>
+          <div class="kpi-val num" id="kpiTotal">HK$0.00</div>
+          <div class="kpi-sub">屋企共同日常開支</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">每人應付 (50%)</div>
+          <div class="kpi-val num" id="kpiHalf">HK$0.00</div>
+          <div class="kpi-sub">Anson / Samantha 各半</div>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="card-title">
+          <span>各自墊支及淨結餘</span>
+          <span class="num" id="splitPctText">50% / 50%</span>
+        </div>
+        <div class="split-bar">
+          <div class="split-anson" id="barAnson" style="width:50%"></div>
+          <div class="split-samantha" id="barSamantha" style="width:50%"></div>
+        </div>
+        <div class="member-row">
+          <div class="member-left">
+            <div class="avatar a">A</div>
+            <div>
+              <div class="member-name">Anson</div>
+              <div class="member-meta num" id="ansonPaidMeta">已墊支 HK$0.00</div>
+            </div>
+          </div>
+          <span class="net-badge net-zero num" id="ansonNetBadge">已清數</span>
+        </div>
+        <div class="member-row">
+          <div class="member-left">
+            <div class="avatar s">S</div>
+            <div>
+              <div class="member-name">Samantha</div>
+              <div class="member-meta num" id="samanthaPaidMeta">已墊支 HK$0.00</div>
+            </div>
+          </div>
+          <span class="net-badge net-zero num" id="samanthaNetBadge">已清數</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>最近消費單據（撳入去睇相＋明細）</span>
+          <button style="border:none;background:none;color:var(--primary);font-weight:700;font-size:12.5px;cursor:pointer;" onclick="window.__app.switchTab('history')">睇全部 →</button>
+        </div>
+        <div id="recentReceiptsList"></div>
+      </section>
+    </main>
+
+    <!-- PAGE 2: 影單入數 -->
+    <main id="page-add" class="page">
+      <section class="card">
+        <div class="card-title">
+          <span>1. 收據相片 ＋ AI 自動讀單</span>
+          <span class="tag" id="aiStatusTag">✨ AI 就緒</span>
+        </div>
+        <div class="upload-zone">
+          <div style="font-size:13px;color:var(--text-muted);">影張單據或由相簿揀相 → 裁走底部信用卡部分 → 一鍵 AI 讀單</div>
+          <div class="upload-btns">
+            <button type="button" class="btn-outline" onclick="document.getElementById('fileReceiptCam').click()">📷 影收據</button>
+            <button type="button" class="btn-outline" onclick="document.getElementById('fileReceiptAlbum').click()">🖼️ 揀收據相</button>
+          </div>
+          <input id="fileReceiptCam" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="fileReceiptAlbum" type="file" accept="image/*" class="hidden" />
+
+          <div id="receiptPreviewWrap" class="hidden">
+            <div class="crop-stage">
+              <img id="receiptPreviewImg" alt="收據預覽" />
+              <div id="receiptCropMask" class="crop-mask" style="height:28%;">✂️ 底部會被裁走（唔會上傳）</div>
+            </div>
+            <div class="crop-controls">
+              <div style="display:flex;justify-content:space-between;font-weight:700;">
+                <span>✂️ 裁走底部信用卡部分</span>
+                <span id="cropPctLabel" class="num">保留上方 72%</span>
+              </div>
+              <input id="cropRange" type="range" min="35" max="100" value="72" />
+            </div>
+            <div class="preview-actions">
+              <button type="button" class="btn-ai" id="btnAnalyzeAI">✨ AI 自動讀單</button>
+              <button type="button" class="btn-clear-img" id="btnClearReceipt">清除</button>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="chkSaveReceipt" checked />
+              <span>儲存時一併貼上「已裁走底部」嘅收據相</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>2. 貨品實物相（可選）</span></div>
+        <div class="upload-zone">
+          <div style="font-size:12.5px;color:var(--text-muted);">影低買咗咩返嚟（自動壓縮及清除 GPS 定位）</div>
+          <div class="upload-btns">
+            <button type="button" class="btn-outline" onclick="document.getElementById('fileItemCam').click()">📷 影貨品</button>
+            <button type="button" class="btn-outline" onclick="document.getElementById('fileItemAlbum').click()">🖼️ 揀貨品相</button>
+          </div>
+          <input id="fileItemCam" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="fileItemAlbum" type="file" accept="image/*" class="hidden" />
+          <div id="itemPreviewWrap" class="hidden" style="margin-top:10px;">
+            <img id="itemPreviewImg" alt="貨品預覽" style="width:100%;max-height:200px;object-fit:contain;border-radius:10px;background:#111827;display:block;" />
+            <button type="button" class="btn-clear-img" id="btnClearItemImg" style="margin-top:8px;width:100%;">清除貨品相</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>3. 核對或手動填寫消費</span></div>
+
+        <div class="field">
+          <label>邊個俾錢？（預設 Anson）</label>
+          <div class="segment" id="payerSegment">
+            <button type="button" class="seg-btn active" data-payer="Anson">Anson</button>
+            <button type="button" class="seg-btn" data-payer="Samantha">Samantha</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>商戶 / 地點 *</label>
+          <input id="inMerchant" class="input" type="text" placeholder="例如：YATA 一田、惠康、百佳、優品360°" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>日期 (YYYY-MM-DD)</label>
+            <input id="inDate" class="input" type="date" />
+          </div>
+          <div class="field">
+            <label>時間 (24 小時制)</label>
+            <input id="inTime" class="input" type="time" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>入數模式</label>
+          <div class="segment" id="entryModeSeg">
+            <button type="button" class="seg-btn active" data-mode="items">詳細貨品明細</button>
+            <button type="button" class="seg-btn" data-mode="quick">快速只填總額</button>
+          </div>
+        </div>
+
+        <div id="itemsModeBlock">
+          <div id="itemsContainer"></div>
+          <button type="button" class="btn-outline" id="btnAddItemRow" style="margin-top:4px;">+ 加一項貨品</button>
+          <div class="sum-bar" id="itemsSumBar">
+            <span>明細自動加總</span>
+            <span class="num" id="itemsSumText">HK$0.00</span>
+          </div>
+        </div>
+
+        <div id="quickModeBlock" class="hidden">
+          <div class="field">
+            <label>買咗啲乜（摘要）</label>
+            <input id="inQuickSummary" class="input" type="text" placeholder="例如：生果、日用品、紙巾" />
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:12px;">
+          <label>收據總金額 (HK$) *</label>
+          <input id="inTotal" class="input num" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+        </div>
+
+        <div class="field">
+          <label>付款方式（非卡類可選，切勿填寫信用卡資料）</label>
+          <input id="inPayMethod" class="input" type="text" placeholder="八達通、現金、PayMe、FPS（信用卡請留空）" />
+          <div class="chips" id="payMethodChips">
+            <button type="button" class="chip" data-val="八達通">八達通</button>
+            <button type="button" class="chip" data-val="現金">現金</button>
+            <button type="button" class="chip" data-val="PayMe">PayMe</button>
+            <button type="button" class="chip" data-val="FPS">FPS</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>備註（可選，請勿填卡號或授權碼）</label>
+          <input id="inNotes" class="input" type="text" placeholder="例如：分店或優惠備註" />
+        </div>
+
+        <button type="button" class="btn-primary" id="btnSubmitExpense">確定入數（即時同步兩部手機）</button>
+      </section>
+    </main>
+
+    <!-- PAGE 3: 紀錄 -->
+    <main id="page-history" class="page">
+      <div class="card" style="padding:12px;">
+        <div class="segment three" id="historySubSeg">
+          <button type="button" class="seg-btn active" data-sub="receipts">消費單據</button>
+          <button type="button" class="seg-btn" data-sub="items">購物明細</button>
+          <button type="button" class="seg-btn" data-sub="transfers">轉帳平數</button>
+        </div>
+        <div style="margin-top:10px;">
+          <input id="searchInput" class="input" type="search" placeholder="搜尋商戶、貨品（如 蜜柑）、單號..." style="padding:9px 12px;font-size:14px;" />
+        </div>
+        <div class="chips" id="payerFilterChips" style="margin-top:8px;">
+          <button type="button" class="chip active" data-filter="ALL">全部</button>
+          <button type="button" class="chip" data-filter="Anson">Anson 俾錢</button>
+          <button type="button" class="chip" data-filter="Samantha">Samantha 俾錢</button>
+        </div>
+      </div>
+      <section class="card"><div id="historyList"></div></section>
+    </main>
+
+    <!-- PAGE 4: 平數 -->
+    <main id="page-settle" class="page">
+      <section class="card" style="background:var(--primary-light);border-color:rgba(27,67,50,0.16);">
+        <div style="font-size:12px;font-weight:700;color:var(--primary-mid);margin-bottom:4px;">建議平數</div>
+        <div style="font-size:16px;font-weight:800;color:var(--primary);margin-bottom:10px;" id="settleSuggestText" class="num">計算中...</div>
+        <button type="button" class="btn-mini" id="btnFillSuggested">一鍵填入建議金額</button>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>記錄 PayMe / FPS 轉帳</span></div>
+        <div class="field">
+          <label>轉帳方向</label>
+          <div class="segment" id="transferDirSeg">
+            <button type="button" class="seg-btn active" data-from="Samantha" data-to="Anson">Samantha → Anson</button>
+            <button type="button" class="seg-btn" data-from="Anson" data-to="Samantha">Anson → Samantha</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>轉帳日期</label>
+            <input id="xferDate" class="input" type="date" />
+          </div>
+          <div class="field">
+            <label>金額 (HK$) *</label>
+            <input id="xferAmount" class="input num" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+          </div>
+        </div>
+        <div class="field">
+          <label>方式 / 備註</label>
+          <input id="xferNote" class="input" type="text" value="PayMe 平數" />
+          <div class="chips" id="xferMethodChips">
+            <button type="button" class="chip active" data-val="PayMe 平數">PayMe</button>
+            <button type="button" class="chip" data-val="FPS 轉數快平數">FPS 轉數快</button>
+            <button type="button" class="chip" data-val="現金平數">現金</button>
+          </div>
+        </div>
+        <button type="button" class="btn-primary" id="btnSubmitTransfer">記錄轉帳平數</button>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>過往平數紀錄</span></div>
+        <div id="settleHistoryList"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="home" onclick="window.__app.switchTab('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9.5z"/></svg>
+        <span>總覽</span>
+      </button>
+      <button class="nav-btn" data-tab="add" onclick="window.__app.switchTab('add')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>影單入數</span>
+      </button>
+      <button class="nav-btn" data-tab="history" onclick="window.__app.switchTab('history')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>紀錄</span>
+      </button>
+      <button class="nav-btn" data-tab="settle" onclick="window.__app.switchTab('settle')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        <span>平數</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Receipt Detail Bottom Sheet -->
+  <div id="detailModal" class="backdrop" onclick="if(event.target===this) window.__app.closeDetail()">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="detailTitle">單據詳情</h2>
+        <button class="close-btn" onclick="window.__app.closeDetail()">×</button>
+      </div>
+      <div id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="photoLightbox" class="lightbox hidden" onclick="if(event.target===this) window.__app.closeLightbox()">
+    <button type="button" class="lightbox-close" onclick="window.__app.closeLightbox()">×</button>
+    <img id="lightboxImg" class="lightbox-img" alt="相片" />
+    <div id="lightboxCaption" class="lightbox-caption"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

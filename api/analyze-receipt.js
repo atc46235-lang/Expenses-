@@ -1,0 +1,223 @@
+import {
+  readJsonBody,
+  requireAuth,
+  round2,
+  sanitizeItemNote,
+  sanitizeNote,
+  sanitizePaymentMethod,
+  todayHK,
+} from './_lib.js';
+
+function buildPrompt() {
+  const today = todayHK();
+  return [
+    '你係香港超市／家品／餐廳收據 OCR 專家。請精準解析呢張收據相片，並只輸出純 JSON（唔好加 markdown code block 或額外解釋）。',
+    '重要規則：',
+    `1. 日期統一轉為 YYYY-MM-DD（注意香港收據常見 DD/MM/YY，例如 10/12/26 = 2026-12-10；如果睇唔到日期，用 ${today}）。`,
+    '2. 時間用 24 小時制 HH:MM（如 19:32；睇唔到就空字串 ""）。',
+    '3. 貨幣為港幣 HK$。',
+    '4. 每項貨品：originalPrice 係「單價（每件原價）」，discount 係該行嘅總折扣（必須用負數，例如買2件減 $4.10 就填 -4.10；冇折扣填 0），finalPrice = qty * originalPrice + discount。',
+    '5. 確保所有 items 嘅 finalPrice 加總等於收據 total（如有膠袋徵費／加一服務費／四捨五入差額，請加一項 item 令加總完全吻合）。',
+    '6. 嚴格私隱（必須遵守）：絕對不可抽取或輸出任何信用卡／扣帳卡資料（銀行名、Visa/Mastercard/AE、卡尾數4位、Auth/Approval Code、TID/MID/RRN/AID/TC、會員號、八達通卡號、積分餘額、持卡人全名）。若以信用卡付款，paymentMethod 一律留空字串 ""；非卡類只可填 八達通 / 現金 / PayMe / FPS。',
+    '輸出 JSON 格式：',
+    '{',
+    '  "merchant": "商戶名稱 (分店)",',
+    '  "date": "YYYY-MM-DD",',
+    '  "time": "HH:MM",',
+    '  "total": 125.70,',
+    '  "paymentMethod": "僅填非卡類如 八達通 / 現金 / PayMe / FPS；信用卡一律留空字串",',
+    '  "note": "其他非敏感備註（不可含卡號／授權碼／會員號）",',
+    '  "items": [',
+    '    {',
+    '      "name": "貨品名稱",',
+    '      "qty": 2,',
+    '      "originalPrice": 12.00,',
+    '      "discount": -4.10,',
+    '      "finalPrice": 19.90,',
+    '      "note": "例如 買2件$19.9 / 特價貨品（冇就空字串）"',
+    '    }',
+    '  ]',
+    '}',
+  ].join('\n');
+}
+
+function extractJsonObject(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error('AI 未能輸出有效 JSON 格式');
+  }
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+function normalizeParsedReceipt(raw) {
+  const items = (Array.isArray(raw.items) ? raw.items : [])
+    .filter((it) => it && String(it.name || '').trim())
+    .map((it) => {
+      const qty = Math.max(Number(it.qty) || 1, 0.01);
+      let orig = round2(it.originalPrice);
+      let disc = round2(it.discount);
+      if (disc > 0) disc = -disc;
+      const explicitFinal = round2(it.finalPrice);
+      // Detect if model put line subtotal instead of unit price when qty > 1
+      if (qty > 1 && explicitFinal > 0) {
+        const asUnit = round2(qty * orig + disc);
+        const asSubtotal = round2(orig + disc);
+        if (Math.abs(asUnit - explicitFinal) > 0.05 && Math.abs(asSubtotal - explicitFinal) <= 0.05) {
+          orig = round2(orig / qty);
+        }
+      }
+      const finalPrice = round2(qty * orig + disc);
+      return {
+        name: String(it.name).trim(),
+        qty,
+        originalPrice: orig,
+        discount: disc,
+        finalPrice,
+        note: sanitizeItemNote(it.note),
+      };
+    });
+
+  const sumItems = round2(items.reduce((s, it) => s + it.finalPrice, 0));
+  const total = round2(raw.total) > 0 ? round2(raw.total) : sumItems;
+
+  return {
+    merchant: String(raw.merchant || '').trim(),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '').trim()) ? String(raw.date).trim() : todayHK(),
+    time: /^\d{2}:\d{2}$/.test(String(raw.time || '').trim()) ? String(raw.time).trim() : '',
+    total,
+    paymentMethod: sanitizePaymentMethod(raw.paymentMethod),
+    note: sanitizeNote(raw.note),
+    items,
+  };
+}
+
+async function callGeminiDirect(base64Data, mimeType, apiKey) {
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: buildPrompt() },
+            { inline_data: { mime_type: mimeType, data: base64Data } },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Gemini API (${res.status}): ${text.slice(0, 220)}`);
+  const json = JSON.parse(text);
+  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) throw new Error('Gemini 未回傳內容');
+  return { parsed: extractJsonObject(rawText), modelUsed: model };
+}
+
+async function callOpenRouter(dataUrl, apiKey) {
+  const candidates = [
+    process.env.OPENROUTER_MODEL,
+    'google/gemma-4-31b-it:free',
+    'google/gemma-4-26b-a4b-it:free',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'openrouter/free',
+  ].filter(Boolean);
+
+  const errors = [];
+  for (const model of candidates) {
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          'HTTP-Referer': 'https://expenses-home.vercel.app',
+          'X-Title': 'Home Expenses Ledger',
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: buildPrompt() },
+                { type: 'image_url', image_url: { url: dataUrl } },
+              ],
+            },
+          ],
+        }),
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        errors.push(`${model}: HTTP ${res.status}`);
+        continue;
+      }
+      const json = JSON.parse(text);
+      const content = json?.choices?.[0]?.message?.content;
+      const rawText = Array.isArray(content)
+        ? content.map((c) => c.text || '').join('\n')
+        : String(content || '');
+      if (!rawText) {
+        errors.push(`${model}: empty response`);
+        continue;
+      }
+      return { parsed: extractJsonObject(rawText), modelUsed: json?.model || model };
+    } catch (err) {
+      errors.push(`${model}: ${err.message}`);
+    }
+  }
+  throw new Error(`OpenRouter AI 讀單暫時繁忙（${errors.slice(0, 2).join('；')}），可重試或手動輸入`);
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ ok: false, message: 'Method not allowed' });
+  }
+  if (!requireAuth(req, res)) return;
+
+  try {
+    const body = await readJsonBody(req);
+    const dataUrl = String(body.dataUrl || '').trim();
+    const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!m) {
+      return res.status(400).json({ ok: false, message: '圖片格式不正確，請重新揀選收據相片' });
+    }
+    const mimeType = m[1];
+    const base64Data = m[2];
+
+    const geminiKey = String(process.env.GEMINI_API_KEY || '').trim();
+    const openRouterKey = String(process.env.OPENROUTER_API_KEY || '').trim();
+
+    if (!geminiKey && !openRouterKey) {
+      return res.status(400).json({
+        ok: false,
+        message: '未設定 OPENROUTER_API_KEY 或 GEMINI_API_KEY，請先喺 Vercel 環境變數加入 API Key，或直接手動輸入。',
+      });
+    }
+
+    let result;
+    if (geminiKey) {
+      result = await callGeminiDirect(base64Data, mimeType, geminiKey);
+    } else {
+      result = await callOpenRouter(dataUrl, openRouterKey);
+    }
+
+    const normalized = normalizeParsedReceipt(result.parsed);
+    return res.status(200).json({ ok: true, data: normalized, model: result.modelUsed });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'AI 讀單失敗' });
+  }
+}
