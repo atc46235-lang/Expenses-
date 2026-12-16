@@ -5,31 +5,87 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="屋企記帳" />
-  <meta name="theme-color" content="#1B4332" />
+  <meta name="apple-mobile-web-app-title" content="豬豬記帳" />
+  <meta name="theme-color" content="#EE6B94" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <title>屋企共用記帳本 · Anson &amp; Samantha</title>
+  <title>黑豬 &amp; 粉紅豬 屋企記帳本 · Anson &amp; Samantha</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <!-- Reusable Kawaii Piggy SVG Symbols -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none;" aria-hidden="true">
+    <!-- 黑豬 (Anson) -->
+    <symbol id="pig-black" viewBox="0 0 64 64">
+      <path d="M12 24 C8 12, 16 8, 25 14 Z" fill="#2B2629"/>
+      <path d="M14.5 22 C12.5 15, 17 12.5, 22.5 16 Z" fill="#F8B6C8"/>
+      <path d="M52 24 C56 12, 48 8, 39 14 Z" fill="#2B2629"/>
+      <path d="M49.5 22 C51.5 15, 47 12.5, 41.5 16 Z" fill="#F8B6C8"/>
+      <ellipse cx="32" cy="36" rx="23" ry="20.5" fill="#3B3539"/>
+      <ellipse cx="25" cy="24" rx="8" ry="3.8" fill="#574E54" opacity="0.55" transform="rotate(-15 25 24)"/>
+      <ellipse cx="16.5" cy="40.5" rx="4.6" ry="2.8" fill="#FF96B5" opacity="0.65"/>
+      <ellipse cx="47.5" cy="40.5" rx="4.6" ry="2.8" fill="#FF96B5" opacity="0.65"/>
+      <circle cx="22.5" cy="33.5" r="3.4" fill="#171316"/>
+      <circle cx="21.4" cy="32.2" r="1.25" fill="#FFFFFF"/>
+      <circle cx="23.6" cy="34.6" r="0.55" fill="#FFFFFF"/>
+      <circle cx="41.5" cy="33.5" r="3.4" fill="#171316"/>
+      <circle cx="40.4" cy="32.2" r="1.25" fill="#FFFFFF"/>
+      <circle cx="42.6" cy="34.6" r="0.55" fill="#FFFFFF"/>
+      <ellipse cx="32" cy="41.5" rx="9.6" ry="6.7" fill="#F7A3BC"/>
+      <ellipse cx="32" cy="40.1" rx="7.2" ry="3.8" fill="#FFC2D4" opacity="0.45"/>
+      <ellipse cx="28.7" cy="41.5" rx="1.65" ry="2.4" fill="#3B3539"/>
+      <ellipse cx="35.3" cy="41.5" rx="1.65" ry="2.4" fill="#3B3539"/>
+      <path d="M29 49.6 Q32 52.2 35 49.6" fill="none" stroke="#F7A3BC" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- 粉紅豬 (Samantha) -->
+    <symbol id="pig-pink" viewBox="0 0 64 64">
+      <path d="M12 24 C8 12, 16 8, 25 14 Z" fill="#FF8EB1"/>
+      <path d="M14.5 22 C12.5 15, 17 12.5, 22.5 16 Z" fill="#FFDCE7"/>
+      <path d="M52 24 C56 12, 48 8, 39 14 Z" fill="#FF8EB1"/>
+      <path d="M49.5 22 C51.5 15, 47 12.5, 41.5 16 Z" fill="#FFDCE7"/>
+      <ellipse cx="32" cy="36" rx="23" ry="20.5" fill="#FFB3CA"/>
+      <ellipse cx="24" cy="24" rx="8" ry="3.8" fill="#FFD9E6" opacity="0.65" transform="rotate(-15 24 24)"/>
+      <ellipse cx="16.5" cy="40.5" rx="4.6" ry="2.8" fill="#FF6B97" opacity="0.48"/>
+      <ellipse cx="47.5" cy="40.5" rx="4.6" ry="2.8" fill="#FF6B97" opacity="0.48"/>
+      <circle cx="22.5" cy="33.5" r="3.4" fill="#3D222B"/>
+      <circle cx="21.4" cy="32.2" r="1.25" fill="#FFFFFF"/>
+      <circle cx="23.6" cy="34.6" r="0.55" fill="#FFFFFF"/>
+      <circle cx="41.5" cy="33.5" r="3.4" fill="#3D222B"/>
+      <circle cx="40.4" cy="32.2" r="1.25" fill="#FFFFFF"/>
+      <circle cx="42.6" cy="34.6" r="0.55" fill="#FFFFFF"/>
+      <ellipse cx="32" cy="41.5" rx="9.6" ry="6.7" fill="#FF84A8"/>
+      <ellipse cx="32" cy="40.1" rx="7.2" ry="3.8" fill="#FFAAC4" opacity="0.45"/>
+      <ellipse cx="28.7" cy="41.5" rx="1.65" ry="2.4" fill="#A63257"/>
+      <ellipse cx="35.3" cy="41.5" rx="1.65" ry="2.4" fill="#A63257"/>
+      <path d="M29 49.6 Q32 52.2 35 49.6" fill="none" stroke="#B53862" stroke-width="1.9" stroke-linecap="round"/>
+      <g transform="translate(46, 15) rotate(20)">
+        <path d="M0 0 C-5.5 -5, -9.5 -0.8, -5 3.2 C-3 4.2, -1 2, 0 0 Z" fill="#FF4B84"/>
+        <path d="M0 0 C5.5 -5, 9.5 -0.8, 5 3.2 C3 4.2, 1 2, 0 0 Z" fill="#FF4B84"/>
+        <circle cx="0" cy="0.5" r="2.3" fill="#FFD166"/>
+      </g>
+    </symbol>
+  </svg>
+
   <div id="toast" class="toast"></div>
 
   <!-- Password Lock Screen -->
   <section id="lockScreen" class="lock-screen">
     <form id="lockForm" class="lock-card">
-      <div class="lock-badge">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <div class="lock-duo">
+        <svg class="pig-svg pig-xl pig-left"><use href="#pig-black"/></svg>
+        <span class="lock-heart">💖</span>
+        <svg class="pig-svg pig-xl pig-right"><use href="#pig-pink"/></svg>
       </div>
-      <h1>屋企共用記帳本</h1>
-      <p>Anson &amp; Samantha 私人記帳平台 · 50/50 即時同步（每部手機只需輸入一次密碼）</p>
+      <h1>黑豬 &amp; 粉紅豬 記帳本</h1>
+      <p>Anson (黑豬) &amp; Samantha (粉紅豬)<br/>屋企 50/50 即時同步 · 每部手機只需入一次密碼</p>
       <div class="pass-wrap">
         <input id="passInput" class="lock-input" type="password" autocomplete="current-password" placeholder="輸入解鎖密碼" required />
         <button type="button" id="btnTogglePass" class="eye-btn" aria-label="顯示或隱藏密碼">👁️</button>
       </div>
       <div id="lockErr" class="lock-err"></div>
-      <button id="btnUnlock" type="submit" class="btn-primary">解鎖進入帳本</button>
+      <button id="btnUnlock" type="submit" class="btn-primary">解鎖入去睇數 ✨</button>
       <div class="lock-note">所有單據與相片均儲存於私人資料庫，並嚴格過濾任何信用卡資料</div>
     </form>
   </section>
@@ -37,16 +93,22 @@
   <!-- Main App -->
   <div id="appShell" class="app-shell hidden">
     <header class="topbar">
-      <div>
-        <h1>屋企共用記帳</h1>
-        <div class="topbar-sub" id="syncStatus">連線中...</div>
+      <div class="topbar-brand">
+        <div class="topbar-pigs" aria-hidden="true">
+          <svg class="pig-svg pig-md"><use href="#pig-black"/></svg>
+          <svg class="pig-svg pig-md"><use href="#pig-pink"/></svg>
+        </div>
+        <div style="min-width:0;">
+          <h1>豬豬屋企記帳本</h1>
+          <div class="topbar-sub" id="syncStatus">連線中...</div>
+        </div>
       </div>
       <div class="topbar-actions">
         <button class="icon-btn" id="btnRefresh" title="重新整理" aria-label="重新整理">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
         </button>
         <button class="icon-btn" id="btnLock" title="鎖定" aria-label="鎖定">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </button>
       </div>
     </header>
@@ -54,24 +116,33 @@
     <!-- PAGE 1: 總覽 -->
     <main id="page-home" class="page active">
       <section id="heroCard" class="hero-card">
-        <div class="hero-label">最新 50/50 結算狀態</div>
+        <div class="hero-scene">
+          <div>
+            <div class="hero-label">最新 50/50 豬豬結算</div>
+          </div>
+          <div class="hero-piggies" id="heroPigScene">
+            <span class="pig-actor"><svg class="pig-svg pig-lg"><use href="#pig-black"/></svg></span>
+            <span class="hero-flow">💖</span>
+            <span class="pig-actor"><svg class="pig-svg pig-lg"><use href="#pig-pink"/></svg></span>
+          </div>
+        </div>
         <div class="hero-amount num" id="heroText">讀取中...</div>
         <div class="hero-footer">
           <span id="heroCount" class="num">共 0 張單據</span>
-          <button class="btn-mini" id="btnQuickSettle">去記平數 →</button>
+          <button class="btn-mini" id="btnQuickSettle">去記平數 💸</button>
         </div>
       </section>
 
       <div class="kpi-grid">
-        <div class="kpi-box">
-          <div class="kpi-label">總消費金額</div>
+        <div class="kpi-box tint-pink">
+          <div class="kpi-label">🛍️ 總消費金額</div>
           <div class="kpi-val num" id="kpiTotal">HK$0.00</div>
           <div class="kpi-sub">屋企共同日常開支</div>
         </div>
-        <div class="kpi-box">
-          <div class="kpi-label">每人應付 (50%)</div>
+        <div class="kpi-box tint-cream">
+          <div class="kpi-label">🪙 每人應付 (50%)</div>
           <div class="kpi-val num" id="kpiHalf">HK$0.00</div>
-          <div class="kpi-sub">Anson / Samantha 各半</div>
+          <div class="kpi-sub">黑豬 / 粉紅豬 各半</div>
         </div>
       </div>
 
@@ -86,9 +157,11 @@
         </div>
         <div class="member-row">
           <div class="member-left">
-            <div class="avatar a">A</div>
+            <div class="avatar a">
+              <svg class="pig-svg pig-lg"><use href="#pig-black"/></svg>
+            </div>
             <div>
-              <div class="member-name">Anson</div>
+              <div class="member-name">Anson <span class="pig-nick black">黑豬</span></div>
               <div class="member-meta num" id="ansonPaidMeta">已墊支 HK$0.00</div>
             </div>
           </div>
@@ -96,9 +169,11 @@
         </div>
         <div class="member-row">
           <div class="member-left">
-            <div class="avatar s">S</div>
+            <div class="avatar s">
+              <svg class="pig-svg pig-lg"><use href="#pig-pink"/></svg>
+            </div>
             <div>
-              <div class="member-name">Samantha</div>
+              <div class="member-name">Samantha <span class="pig-nick pink">粉紅豬</span></div>
               <div class="member-meta num" id="samanthaPaidMeta">已墊支 HK$0.00</div>
             </div>
           </div>
@@ -109,7 +184,7 @@
       <section class="card">
         <div class="card-title">
           <span>最近消費單據（撳入去睇相＋明細）</span>
-          <button style="border:none;background:none;color:var(--primary);font-weight:700;font-size:12.5px;cursor:pointer;" onclick="window.__app.switchTab('history')">睇全部 →</button>
+          <button style="border:none;background:none;color:var(--pink-deep);font-family:inherit;font-weight:800;font-size:12.5px;cursor:pointer;" onclick="window.__app.switchTab('history')">睇全部 →</button>
         </div>
         <div id="recentReceiptsList"></div>
       </section>
@@ -120,10 +195,10 @@
       <section class="card">
         <div class="card-title">
           <span>1. 收據相片 ＋ AI 自動讀單</span>
-          <span class="tag" id="aiStatusTag">✨ AI 就緒</span>
+          <span class="tag ai-ready" id="aiStatusTag">✨ AI 就緒</span>
         </div>
         <div class="upload-zone">
-          <div style="font-size:13px;color:var(--text-muted);">影張單據或由相簿揀相 → 裁走底部信用卡部分 → 一鍵 AI 讀單</div>
+          <div style="font-size:13px;color:var(--text-muted);">影張單據或由相簿揀相 → 裁走底部信用卡部分 → 一鍵 AI 讀單<br/><span style="font-size:11.5px;opacity:0.85;">（如果無單據，可以直接跳去下方手動填！）</span></div>
           <div class="upload-btns">
             <button type="button" class="btn-outline" onclick="document.getElementById('fileReceiptCam').click()">📷 影收據</button>
             <button type="button" class="btn-outline" onclick="document.getElementById('fileReceiptAlbum').click()">🖼️ 揀收據相</button>
@@ -144,7 +219,7 @@
               <input id="cropRange" type="range" min="35" max="100" value="72" />
             </div>
             <div class="preview-actions">
-              <button type="button" class="btn-ai" id="btnAnalyzeAI">✨ AI 自動讀單</button>
+              <button type="button" class="btn-ai" id="btnAnalyzeAI">✨ AI 幫豬仔讀單</button>
               <button type="button" class="btn-clear-img" id="btnClearReceipt">清除</button>
             </div>
             <label class="check-row">
@@ -166,26 +241,32 @@
           <input id="fileItemCam" type="file" accept="image/*" capture="environment" class="hidden" />
           <input id="fileItemAlbum" type="file" accept="image/*" class="hidden" />
           <div id="itemPreviewWrap" class="hidden" style="margin-top:10px;">
-            <img id="itemPreviewImg" alt="貨品預覽" style="width:100%;max-height:200px;object-fit:contain;border-radius:10px;background:#111827;display:block;" />
+            <img id="itemPreviewImg" alt="貨品預覽" style="width:100%;max-height:200px;object-fit:contain;border-radius:12px;background:#262023;display:block;" />
             <button type="button" class="btn-clear-img" id="btnClearItemImg" style="margin-top:8px;width:100%;">清除貨品相</button>
           </div>
         </div>
       </section>
 
       <section class="card">
-        <div class="card-title"><span>3. 核對或手動填寫消費</span></div>
+        <div class="card-title"><span>3. 邊隻豬仔俾錢？核對或填寫消費</span></div>
 
         <div class="field">
-          <label>邊個俾錢？（預設 Anson）</label>
-          <div class="segment" id="payerSegment">
-            <button type="button" class="seg-btn active" data-payer="Anson">Anson</button>
-            <button type="button" class="seg-btn" data-payer="Samantha">Samantha</button>
+          <label>邊個俾錢？（預設 黑豬 Anson）</label>
+          <div class="payer-cards" id="payerSegment">
+            <button type="button" class="payer-card-btn seg-btn active" data-payer="Anson">
+              <svg class="pig-svg pig-md"><use href="#pig-black"/></svg>
+              <span>黑豬 Anson</span>
+            </button>
+            <button type="button" class="payer-card-btn seg-btn" data-payer="Samantha">
+              <svg class="pig-svg pig-md"><use href="#pig-pink"/></svg>
+              <span>粉紅豬 Samantha</span>
+            </button>
           </div>
         </div>
 
         <div class="field">
           <label>商戶 / 地點 *</label>
-          <input id="inMerchant" class="input" type="text" placeholder="例如：YATA 一田、惠康、百佳、優品360°" />
+          <input id="inMerchant" class="input" type="text" placeholder="例如：YATA 一田、DONKI、惠康、街市" />
         </div>
 
         <div class="grid-2">
@@ -244,7 +325,7 @@
           <input id="inNotes" class="input" type="text" placeholder="例如：分店或優惠備註" />
         </div>
 
-        <button type="button" class="btn-primary" id="btnSubmitExpense">確定入數（即時同步兩部手機）</button>
+        <button type="button" class="btn-primary" id="btnSubmitExpense">確定入數 ✨（即時同步兩部手機）</button>
       </section>
     </main>
 
@@ -257,12 +338,12 @@
           <button type="button" class="seg-btn" data-sub="transfers">轉帳平數</button>
         </div>
         <div style="margin-top:10px;">
-          <input id="searchInput" class="input" type="search" placeholder="搜尋商戶、貨品（如 蜜柑）、單號..." style="padding:9px 12px;font-size:14px;" />
+          <input id="searchInput" class="input" type="search" placeholder="搜尋商戶、貨品（如 蜜柑）、單號..." style="padding:10px 12px;font-size:14px;" />
         </div>
-        <div class="chips" id="payerFilterChips" style="margin-top:8px;">
+        <div class="chips" id="payerFilterChips" style="margin-top:9px;">
           <button type="button" class="chip active" data-filter="ALL">全部</button>
-          <button type="button" class="chip" data-filter="Anson">Anson 俾錢</button>
-          <button type="button" class="chip" data-filter="Samantha">Samantha 俾錢</button>
+          <button type="button" class="chip" data-filter="Anson"><svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> 黑豬 Anson</button>
+          <button type="button" class="chip" data-filter="Samantha"><svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> 粉紅豬 Samantha</button>
         </div>
       </div>
       <section class="card"><div id="historyList"></div></section>
@@ -270,10 +351,31 @@
 
     <!-- PAGE 4: 平數 -->
     <main id="page-settle" class="page">
-      <section class="card" style="background:var(--primary-light);border-color:rgba(27,67,50,0.16);">
-        <div style="font-size:12px;font-weight:700;color:var(--primary-mid);margin-bottom:4px;">建議平數</div>
-        <div style="font-size:16px;font-weight:800;color:var(--primary);margin-bottom:10px;" id="settleSuggestText" class="num">計算中...</div>
-        <button type="button" class="btn-mini" id="btnFillSuggested">一鍵填入建議金額</button>
+      <section class="card settle-banner">
+        <div style="font-size:12px;font-weight:800;color:var(--pink-deep);margin-bottom:4px;">🐷 豬豬建議平數</div>
+        <div style="font-size:16.5px;font-weight:800;color:var(--black-pig);margin-bottom:11px;" id="settleSuggestText" class="num">計算中...</div>
+        <button type="button" class="btn-mini" id="btnFillSuggested">一鍵填入建議金額 ✨</button>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>📸 上傳 PayMe / FPS 過數截圖（AI 自動填數）</span>
+          <span class="tag ai-ready">✨ AI 識別</span>
+        </div>
+        <div class="upload-zone">
+          <div style="font-size:12.5px;color:var(--text-muted);">揀選 PayMe / FPS 過數成功截圖，AI 會自動幫你填好轉帳方向、金額同方式（截圖只供識別，唔會儲存戶口或姓氏）</div>
+          <div style="margin-top:10px;">
+            <button type="button" class="btn-outline" onclick="document.getElementById('fileTransferProof').click()">🖼️ 揀過數截圖 → AI 自動識別</button>
+          </div>
+          <input id="fileTransferProof" type="file" accept="image/*" class="hidden" />
+          <div id="transferProofWrap" class="hidden" style="margin-top:10px;">
+            <img id="transferProofImg" alt="過數截圖預覽" style="width:100%;max-height:190px;object-fit:contain;border-radius:12px;background:#262023;display:block;" />
+            <div class="preview-actions">
+              <button type="button" class="btn-ai" id="btnAnalyzeTransfer">✨ 重新 AI 識別</button>
+              <button type="button" class="btn-clear-img" id="btnClearTransferProof">清除</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="card">
@@ -281,8 +383,12 @@
         <div class="field">
           <label>轉帳方向</label>
           <div class="segment" id="transferDirSeg">
-            <button type="button" class="seg-btn active" data-from="Samantha" data-to="Anson">Samantha → Anson</button>
-            <button type="button" class="seg-btn" data-from="Anson" data-to="Samantha">Anson → Samantha</button>
+            <button type="button" class="seg-btn active" data-from="Samantha" data-to="Anson">
+              <svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> → <svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> 粉紅→黑豬
+            </button>
+            <button type="button" class="seg-btn" data-from="Anson" data-to="Samantha">
+              <svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> → <svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> 黑豬→粉紅
+            </button>
           </div>
         </div>
         <div class="grid-2">
@@ -304,7 +410,7 @@
             <button type="button" class="chip" data-val="現金平數">現金</button>
           </div>
         </div>
-        <button type="button" class="btn-primary" id="btnSubmitTransfer">記錄轉帳平數</button>
+        <button type="button" class="btn-primary" id="btnSubmitTransfer">記錄轉帳平數 💸</button>
       </section>
 
       <section class="card">

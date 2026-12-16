@@ -14,6 +14,7 @@
     receiptImgObj: null,
     receiptCropPct: 72,
     itemPhotoDataUrl: '',
+    transferProofDataUrl: '',
   };
 
   function fmtHKD(n) {
@@ -130,6 +131,20 @@
     }
   }
 
+  function pigId(name) {
+    return name === 'Samantha' ? '#pig-pink' : '#pig-black';
+  }
+
+  function pigIcon(name, sizeClass = 'pig-sm') {
+    return `<svg class="pig-svg ${sizeClass}"><use href="${pigId(name)}"/></svg>`;
+  }
+
+  function pigShortName(name) {
+    if (name === 'Anson') return '黑豬 Anson';
+    if (name === 'Samantha') return '粉紅豬 Samantha';
+    return escapeHtml(name);
+  }
+
   function renderReceiptRow(r) {
     const isSam = r.payer === 'Samantha';
     const pCount = (r.photos || []).length;
@@ -139,7 +154,7 @@
           <div class="receipt-merchant">${escapeHtml(r.merchant)}</div>
           <div class="receipt-summary">${escapeHtml(r.summary || '（無項目摘要）')}</div>
           <div class="receipt-meta">
-            <span class="tag ${isSam ? 'samantha' : ''}">${escapeHtml(r.payer)} 俾</span>
+            <span class="tag ${isSam ? 'samantha' : ''}">${pigIcon(r.payer)} ${escapeHtml(r.payer)} 俾</span>
             <span>${escapeHtml(r.id)}</span>
             <span>${escapeHtml(r.date)}${r.time ? ' ' + escapeHtml(r.time) : ''}</span>
             ${pCount ? `<span class="tag photo">📷 ${pCount}</span>` : ''}
@@ -157,7 +172,11 @@
     return `
       <div class="receipt-item" style="cursor:default;align-items:center;">
         <div style="flex:1;">
-          <div class="receipt-merchant">${escapeHtml(t.from)} → ${escapeHtml(t.to)}</div>
+          <div class="receipt-merchant" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            ${pigIcon(t.from)} <span>${escapeHtml(t.from)}</span>
+            <span style="color:var(--pink-deep);">→</span>
+            ${pigIcon(t.to)} <span>${escapeHtml(t.to)}</span>
+          </div>
           <div class="receipt-meta">
             <span>${escapeHtml(t.date)}</span>
             <span>${escapeHtml(t.note || '平數轉帳')}</span>
@@ -187,9 +206,32 @@
 
     const isSettled = s.settlementStatus !== 'pending';
     document.getElementById('heroCard').classList.toggle('settled', isSettled);
-    document.getElementById('heroText').textContent = s.settlementText;
+    document.getElementById('heroText').textContent = isSettled ? '兩隻豬仔已經清晒數啦！🎉' : s.settlementText;
     document.getElementById('heroCount').textContent = `共 ${s.totalReceipts} 張單據 · ${s.totalItems} 件貨品`;
     document.getElementById('btnQuickSettle').classList.toggle('hidden', isSettled);
+
+    const pigScene = document.getElementById('heroPigScene');
+    if (pigScene) {
+      if (isSettled) {
+        pigScene.innerHTML = `
+          <span class="pig-actor bounce">${pigIcon('Anson', 'pig-lg')}</span>
+          <span class="hero-flow">💖 清數</span>
+          <span class="pig-actor bounce">${pigIcon('Samantha', 'pig-lg')}</span>
+        `;
+      } else if (s.owesFrom === 'Samantha') {
+        pigScene.innerHTML = `
+          <span class="pig-actor bounce">${pigIcon('Samantha', 'pig-lg')}</span>
+          <span class="hero-flow">💸 →</span>
+          <span class="pig-actor">${pigIcon('Anson', 'pig-lg')}</span>
+        `;
+      } else {
+        pigScene.innerHTML = `
+          <span class="pig-actor bounce">${pigIcon('Anson', 'pig-lg')}</span>
+          <span class="hero-flow">💸 →</span>
+          <span class="pig-actor">${pigIcon('Samantha', 'pig-lg')}</span>
+        `;
+      }
+    }
 
     document.getElementById('kpiTotal').textContent = fmtHKD(s.totalSpent);
     document.getElementById('kpiHalf').textContent = fmtHKD(s.halfEach);
@@ -198,7 +240,7 @@
     const aPct = paidSum > 0 ? Math.round((anson.paid / paidSum) * 100) : 50;
     document.getElementById('barAnson').style.width = aPct + '%';
     document.getElementById('barSamantha').style.width = 100 - aPct + '%';
-    document.getElementById('splitPctText').textContent = `Anson ${aPct}% · Samantha ${100 - aPct}%`;
+    document.getElementById('splitPctText').textContent = `黑豬 ${aPct}% · 粉紅豬 ${100 - aPct}%`;
 
     document.getElementById('ansonPaidMeta').textContent = '已墊支 ' + fmtHKD(anson.paid);
     document.getElementById('samanthaPaidMeta').textContent = '已墊支 ' + fmtHKD(samantha.paid);
@@ -247,7 +289,7 @@
             <div style="min-width:0;flex:1;">
               <div class="receipt-merchant">${escapeHtml(it.name)}</div>
               <div class="receipt-meta">
-                <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${escapeHtml(it.payer)}</span>
+                <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${escapeHtml(it.payer)}</span>
                 <span>${escapeHtml(it.merchant)}</span>
                 <span>${escapeHtml(it.date)}${it.time ? ' ' + escapeHtml(it.time) : ''}</span>
                 ${it.discount < 0 ? `<span style="color:var(--green-text);font-weight:700;">折 ${fmtHKD(it.discount)}</span>` : ''}
@@ -290,7 +332,7 @@
 
     let html = `
       <div class="detail-kv"><span>日期時間</span><span>${escapeHtml(r.date)} ${escapeHtml(r.time)}</span></div>
-      <div class="detail-kv"><span>付款人</span><span>${escapeHtml(r.payer)}</span></div>
+      <div class="detail-kv"><span>付款人</span><span>${pigIcon(r.payer)} ${pigShortName(r.payer)}</span></div>
       <div class="detail-kv"><span>總金額 / 每人一半</span><span class="num">${fmtHKD(r.total)} / ${fmtHKD(r.half)}</span></div>
       ${r.paymentMethod ? `<div class="detail-kv"><span>付款方式</span><span>${escapeHtml(r.paymentMethod)}</span></div>` : ''}
       ${r.note ? `<div class="detail-kv"><span>備註</span><span>${escapeHtml(r.note)}</span></div>` : ''}
@@ -493,7 +535,7 @@
       if (e.message !== 'Unauthorized') showToast('AI 讀單連線失敗，請重試');
     } finally {
       btn.disabled = false;
-      btn.textContent = '✨ AI 自動讀單';
+      btn.textContent = '✨ AI 幫豬仔讀單';
     }
   }
 
@@ -623,7 +665,7 @@
       if (data.isDuplicate) {
         if (confirm(data.message)) {
           btn.disabled = false;
-          btn.textContent = '確定入數（即時同步兩部手機）';
+          btn.textContent = '確定入數 ✨（即時同步兩部手機）';
           return submitExpense(true);
         }
         return;
@@ -638,7 +680,7 @@
       if (e.message !== 'Unauthorized') showToast('儲存失敗，請檢查網絡重試');
     } finally {
       btn.disabled = false;
-      btn.textContent = '確定入數（即時同步兩部手機）';
+      btn.textContent = '確定入數 ✨（即時同步兩部手機）';
     }
   }
 
@@ -694,6 +736,7 @@
       if (!data.ok) return showToast(data.message || '記錄失敗');
       state.data = data;
       document.getElementById('xferAmount').value = '';
+      clearTransferProof();
       renderAll();
       showToast(data.message || '已記錄平數！');
       switchTab('home');
@@ -701,7 +744,63 @@
       if (e.message !== 'Unauthorized') showToast('記錄失敗，請重試');
     } finally {
       btn.disabled = false;
-      btn.textContent = '記錄轉帳平數';
+      btn.textContent = '記錄轉帳平數 💸';
+    }
+  }
+
+  async function onPickTransferProof(file) {
+    if (!file) return;
+    try {
+      const img = await loadFileToImage(file);
+      state.transferProofDataUrl = renderImageToJpeg(img, 1080, 100);
+      document.getElementById('transferProofImg').src = state.transferProofDataUrl;
+      document.getElementById('transferProofWrap').classList.remove('hidden');
+      await analyzeTransferAI();
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  function clearTransferProof() {
+    state.transferProofDataUrl = '';
+    const imgEl = document.getElementById('transferProofImg');
+    if (imgEl) imgEl.src = '';
+    const wrapEl = document.getElementById('transferProofWrap');
+    if (wrapEl) wrapEl.classList.add('hidden');
+    const fileEl = document.getElementById('fileTransferProof');
+    if (fileEl) fileEl.value = '';
+  }
+
+  async function analyzeTransferAI() {
+    if (!state.transferProofDataUrl) return showToast('請先揀選過數截圖');
+    const btn = document.getElementById('btnAnalyzeTransfer');
+    btn.disabled = true;
+    btn.textContent = '✨ AI 識別過數截圖中...';
+    try {
+      const { data } = await apiFetch('/api/analyze-transfer', {
+        method: 'POST',
+        body: JSON.stringify({ dataUrl: state.transferProofDataUrl }),
+      });
+      if (!data.ok) {
+        showToast(data.message || 'AI 識別過數截圖失敗');
+        return;
+      }
+      const d = data.data || {};
+      if (d.from && d.to) setTransferDir(d.from, d.to);
+      if (d.amount > 0) document.getElementById('xferAmount').value = Number(d.amount).toFixed(2);
+      if (d.date) document.getElementById('xferDate').value = d.date;
+      if (d.note) {
+        document.getElementById('xferNote').value = d.note;
+        document.querySelectorAll('#xferMethodChips .chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.val === d.note);
+        });
+      }
+      showToast('✨ AI 識別完成！請核對方向同金額，再撳「記錄轉帳平數」');
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast('AI 識別連線失敗，請重試');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✨ 重新 AI 識別';
     }
   }
 
@@ -726,7 +825,7 @@
       // handled by apiFetch
     } finally {
       btn.disabled = false;
-      btn.textContent = '解鎖進入帳本';
+      btn.textContent = '解鎖入去睇數 ✨';
     }
   });
 
@@ -788,6 +887,10 @@
     });
   });
   document.getElementById('searchInput').addEventListener('input', renderHistory);
+
+  document.getElementById('fileTransferProof').addEventListener('change', (e) => onPickTransferProof(e.target.files[0]));
+  document.getElementById('btnAnalyzeTransfer').addEventListener('click', analyzeTransferAI);
+  document.getElementById('btnClearTransferProof').addEventListener('click', clearTransferProof);
 
   document.querySelectorAll('#transferDirSeg .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => setTransferDir(btn.dataset.from, btn.dataset.to));

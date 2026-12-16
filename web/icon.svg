@@ -1,7 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1B4332"/>
-  <rect x="64" y="64" width="384" height="384" rx="80" fill="#2D6A4F" opacity="0.35"/>
-  <text x="256" y="238" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, PingFang HK, sans-serif" font-size="136" font-weight="800" letter-spacing="-4">A&amp;S</text>
-  <rect x="136" y="294" width="240" height="64" rx="32" fill="#D1FAE5"/>
-  <text x="256" y="338" text-anchor="middle" fill="#1B4332" font-family="-apple-system, BlinkMacSystemFont, PingFang HK, sans-serif" font-size="36" font-weight="800">50 / 50</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE6EE"/>
+      <stop offset="100%" stop-color="#FFF5EC"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="214" fill="#FFFFFF" opacity="0.65"/>
+
+  <!-- Cute Heart on Top -->
+  <path d="M256 144 C256 144 216 112 216 86 C216 70 229 58 244 58 C252 58 256 64 256 64 C256 64 260 58 268 58 C283 58 296 70 296 86 C296 112 256 144 256 144 Z" fill="#FF5C8D"/>
+
+  <!-- Black Piggy (Anson) Left -->
+  <g transform="translate(32, 134) scale(3.55)">
+    <path d="M12 24 C8 12, 16 8, 25 14 Z" fill="#2E292C"/>
+    <path d="M14.5 22 C12.5 15, 17 12.5, 22.5 16 Z" fill="#F7B3C5"/>
+    <path d="M52 24 C56 12, 48 8, 39 14 Z" fill="#2E292C"/>
+    <path d="M49.5 22 C51.5 15, 47 12.5, 41.5 16 Z" fill="#F7B3C5"/>
+    <ellipse cx="32" cy="36" rx="23" ry="20.5" fill="#3B3539"/>
+    <ellipse cx="16.5" cy="40.5" rx="4.5" ry="2.8" fill="#FF94B2" opacity="0.65"/>
+    <ellipse cx="47.5" cy="40.5" rx="4.5" ry="2.8" fill="#FF94B2" opacity="0.65"/>
+    <circle cx="22.5" cy="33.5" r="3.3" fill="#171316"/>
+    <circle cx="21.4" cy="32.3" r="1.2" fill="#FFFFFF"/>
+    <circle cx="41.5" cy="33.5" r="3.3" fill="#171316"/>
+    <circle cx="40.4" cy="32.3" r="1.2" fill="#FFFFFF"/>
+    <ellipse cx="32" cy="41.5" rx="9.5" ry="6.6" fill="#F6A2BA"/>
+    <ellipse cx="28.7" cy="41.5" rx="1.6" ry="2.4" fill="#3B3539"/>
+    <ellipse cx="35.3" cy="41.5" rx="1.6" ry="2.4" fill="#3B3539"/>
+    <path d="M29 49.5 Q32 52 35 49.5" fill="none" stroke="#F6A2BA" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+
+  <!-- Pink Piggy (Samantha) Right -->
+  <g transform="translate(252, 134) scale(3.55)">
+    <path d="M12 24 C8 12, 16 8, 25 14 Z" fill="#FF8EB1"/>
+    <path d="M14.5 22 C12.5 15, 17 12.5, 22.5 16 Z" fill="#FFD9E5"/>
+    <path d="M52 24 C56 12, 48 8, 39 14 Z" fill="#FF8EB1"/>
+    <path d="M49.5 22 C51.5 15, 47 12.5, 41.5 16 Z" fill="#FFD9E5"/>
+    <ellipse cx="32" cy="36" rx="23" ry="20.5" fill="#FFB3CA"/>
+    <ellipse cx="16.5" cy="40.5" rx="4.5" ry="2.8" fill="#FF6E9A" opacity="0.5"/>
+    <ellipse cx="47.5" cy="40.5" rx="4.5" ry="2.8" fill="#FF6E9A" opacity="0.5"/>
+    <circle cx="22.5" cy="33.5" r="3.3" fill="#3D222B"/>
+    <circle cx="21.4" cy="32.3" r="1.2" fill="#FFFFFF"/>
+    <circle cx="41.5" cy="33.5" r="3.3" fill="#3D222B"/>
+    <circle cx="40.4" cy="32.3" r="1.2" fill="#FFFFFF"/>
+    <ellipse cx="32" cy="41.5" rx="9.5" ry="6.6" fill="#FF84A8"/>
+    <ellipse cx="28.7" cy="41.5" rx="1.6" ry="2.4" fill="#A83258"/>
+    <ellipse cx="35.3" cy="41.5" rx="1.6" ry="2.4" fill="#A83258"/>
+    <path d="M29 49.5 Q32 52 35 49.5" fill="none" stroke="#B83B64" stroke-width="1.8" stroke-linecap="round"/>
+    <g transform="translate(46, 15) rotate(20)">
+      <path d="M0 0 C-5 -5, -9 -1, -5 3 C-3 4, -1 2, 0 0 Z" fill="#FF4F87"/>
+      <path d="M0 0 C5 -5, 9 -1, 5 3 C3 4, 1 2, 0 0 Z" fill="#FF4F87"/>
+      <circle cx="0" cy="0.5" r="2.2" fill="#FFD166"/>
+    </g>
+  </g>
+
+  <!-- Cute 50/50 Pill -->
+  <rect x="148" y="382" width="216" height="62" rx="31" fill="#3B3539"/>
+  <text x="256" y="424" text-anchor="middle" fill="#FFE6EE" font-family="ui-rounded, -apple-system, BlinkMacSystemFont, PingFang HK, sans-serif" font-size="34" font-weight="800">50 / 50</text>
 </svg>

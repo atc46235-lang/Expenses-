@@ -1,11 +1,11 @@
 {
-  "name": "屋企共用記帳本 · Anson & Samantha",
-  "short_name": "屋企記帳",
-  "description": "Anson & Samantha 50/50 屋企共用開支記帳、AI 讀單與即時結算",
+  "name": "黑豬 & 粉紅豬 屋企記帳本",
+  "short_name": "豬豬記帳",
+  "description": "Anson (黑豬) & Samantha (粉紅豬) 50/50 屋企共用開支記帳、AI 讀單與即時結算",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F5F6F3",
-  "theme_color": "#1B4332",
+  "background_color": "#FFF8F6",
+  "theme_color": "#EE6B94",
   "icons": [
     {
       "src": "/icon.svg",
