@@ -969,27 +969,27 @@ html, body {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
   min-height: 170px;
-  padding: 20px 4px 4px;
+  padding: 20px 2px 4px;
 }
 .trend-col {
   flex: 1;
-  min-width: 40px;
+  min-width: 34px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
 }
 .trend-val {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: var(--black-pig);
   white-space: nowrap;
 }
 .trend-val.zero { color: transparent; }
 .trend-track {
-  width: 24px;
+  width: 21px;
   height: 118px;
   border-radius: 10px;
   background: var(--surface-soft);

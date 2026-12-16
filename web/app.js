@@ -1198,10 +1198,52 @@
     // Stacked Trend Chart (uses all receipts for week/month, or filtered 7 days for day)
     renderTrendChart(entries, startStr, endStr);
 
-    // Merchant Ranking
+    // Merchant Ranking (merge different district branches into the same brand)
+    function normalizeMerchantBrand(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '未命名商戶';
+      const base = s
+        .replace(/\s*[\(（][^)）]*[\)）]\s*/g, ' ')
+        .replace(/\s*[-–—@]\s*[^-–—@]+$/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const lc = base.toLowerCase();
+      const brandRules = [
+        [/\bm\s*&\s*s\b|marks\s*&\s*spencer|馬莎/, 'M&S Marks & Spencer'],
+        [/\byata\b|一田/, 'YATA 一田'],
+        [/don\s*don\s*donki|\bdonki\b|驚安/, 'DON DON DONKI'],
+        [/best\s*mart\s*360|優品\s*360/, '優品360°'],
+        [/wellcome|惠康/, '惠康 Wellcome'],
+        [/market\s*place|jasons/, 'Market Place'],
+        [/parknshop|百佳/, '百佳 PARKnSHOP'],
+        [/\bfusion\b/, 'FUSION'],
+        [/\btaste\b/, 'TASTE'],
+        [/\baeon\b|永旺/, 'AEON'],
+        [/city'?super/, "city'super"],
+        [/\bsogo\b|崇光/, 'SOGO 崇光'],
+        [/\b759\b|阿信屋/, '759 阿信屋'],
+        [/mannings|萬寧/, '萬寧 Mannings'],
+        [/watsons|屈臣氏/, '屈臣氏 Watsons'],
+        [/hktvmall/, 'HKTVmall'],
+        [/大生生活|ds\s*groceries/, '大生生活超市'],
+        [/佳宝|佳寶|kai\s*bo/, '佳寶食品'],
+        [/7-?eleven|7-?11/, '7-Eleven'],
+        [/circle\s*k|ok\s*便利/, 'OK 便利店'],
+        [/\bmuji\b|無印良品/, 'MUJI 無印良品'],
+        [/\bikea\b|宜家/, 'IKEA 宜家家居'],
+        [/\buny\b|\bapita\b/, 'UNY / APITA'],
+        [/\bfresh\b|新鮮生活/, 'FRESH 新鮮生活'],
+        [/\b3hreesixty\b/, '3hreesixty'],
+      ];
+      for (const [re, canonical] of brandRules) {
+        if (re.test(lc)) return canonical;
+      }
+      return base || s;
+    }
+
     const merchMap = new Map();
     for (const r of filtered) {
-      const mKey = r.merchant || '未命名商戶';
+      const mKey = normalizeMerchantBrand(r.merchant);
       if (!merchMap.has(mKey)) merchMap.set(mKey, { name: mKey, total: 0, count: 0 });
       const obj = merchMap.get(mKey);
       obj.total = Math.round((obj.total + (Number(r.total) || 0)) * 100) / 100;
