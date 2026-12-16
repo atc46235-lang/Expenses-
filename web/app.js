@@ -232,10 +232,7 @@
         ? list.map(renderReceiptRow).join('')
         : '<div class="empty-state">搵唔到符合條件嘅消費單據</div>';
     } else if (state.historySub === 'items') {
-      const list = d.items
-        .slice()
-        .reverse()
-        .filter((it) => {
+      const list = d.items.filter((it) => {
           if (pf !== 'ALL' && it.payer !== pf) return false;
           if (!q) return true;
           return (it.receiptId + ' ' + it.merchant + ' ' + it.name + ' ' + it.note + ' ' + it.date)
@@ -252,7 +249,7 @@
               <div class="receipt-meta">
                 <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${escapeHtml(it.payer)}</span>
                 <span>${escapeHtml(it.merchant)}</span>
-                <span>${escapeHtml(it.date)}</span>
+                <span>${escapeHtml(it.date)}${it.time ? ' ' + escapeHtml(it.time) : ''}</span>
                 ${it.discount < 0 ? `<span style="color:var(--green-text);font-weight:700;">折 ${fmtHKD(it.discount)}</span>` : ''}
               </div>
             </div>

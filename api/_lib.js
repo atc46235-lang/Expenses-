@@ -183,6 +183,11 @@ export async function computeLedger() {
     flatItems.push(formatted);
   }
 
+  const receiptNum = (id) => {
+    const m = String(id || '').match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : 0;
+  };
+
   const receipts = (rawReceipts || []).map((r) => {
     const total = round2(r.total);
     const rItems = itemsByReceipt.get(r.id) || [];
@@ -212,6 +217,23 @@ export async function computeLedger() {
     };
   });
 
+  // Strictly sort newest date/time first
+  receipts.sort((a, b) => {
+    const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
+    if (dCmp !== 0) return dCmp;
+    const tCmp = String(b.time || '').localeCompare(String(a.time || ''));
+    if (tCmp !== 0) return tCmp;
+    return receiptNum(b.id) - receiptNum(a.id);
+  });
+
+  // Build flatItems strictly following newest-first receipts order (preserving item order inside each receipt)
+  const orderedFlatItems = [];
+  for (const r of receipts) {
+    for (const it of r.items) {
+      orderedFlatItems.push(it);
+    }
+  }
+
   const transfers = (rawTransfers || []).map((t) => ({
     id: t.id,
     date: t.date,
@@ -220,6 +242,12 @@ export async function computeLedger() {
     amount: round2(t.amount),
     note: sanitizeNote(t.note),
   }));
+
+  transfers.sort((a, b) => {
+    const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
+    if (dCmp !== 0) return dCmp;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
 
   const totalSpent = round2(receipts.reduce((s, r) => s + r.total, 0));
   const halfEach = round2(totalSpent / 2);
@@ -273,7 +301,7 @@ export async function computeLedger() {
     },
     summary: {
       totalReceipts: receipts.length,
-      totalItems: flatItems.length,
+      totalItems: orderedFlatItems.length,
       totalSpent,
       halfEach,
       settlementStatus,
@@ -299,7 +327,7 @@ export async function computeLedger() {
       },
     },
     receipts,
-    items: flatItems,
+    items: orderedFlatItems,
     transfers,
   };
 }
