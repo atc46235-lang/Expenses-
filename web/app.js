@@ -144,7 +144,7 @@
 
   function pigShortName(name) {
     if (name === 'Anson') return '黑豬 Anson';
-    if (name === 'Samantha') return '粉紅豬 Samantha';
+    if (name === 'Samantha') return '齋豬 Samantha';
     return escapeHtml(name);
   }
 
@@ -243,7 +243,7 @@
     const aPct = paidSum > 0 ? Math.round((anson.paid / paidSum) * 100) : 50;
     document.getElementById('barAnson').style.width = aPct + '%';
     document.getElementById('barSamantha').style.width = 100 - aPct + '%';
-    document.getElementById('splitPctText').textContent = `黑豬 ${aPct}% · 粉紅豬 ${100 - aPct}%`;
+    document.getElementById('splitPctText').textContent = `黑豬 ${aPct}% · 齋豬 ${100 - aPct}%`;
 
     document.getElementById('ansonPaidMeta').textContent = '已墊支 ' + fmtHKD(anson.paid);
     document.getElementById('samanthaPaidMeta').textContent = '已墊支 ' + fmtHKD(samantha.paid);

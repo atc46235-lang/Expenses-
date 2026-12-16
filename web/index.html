@@ -10,7 +10,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <title>黑豬 &amp; 粉紅豬 屋企記帳本 · Anson &amp; Samantha</title>
+  <title>黑豬 &amp; 齋豬 屋企記帳本 · Anson &amp; Samantha</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -39,7 +39,7 @@
       <path d="M29 49.6 Q32 52.2 35 49.6" fill="none" stroke="#F7A3BC" stroke-width="1.9" stroke-linecap="round"/>
     </symbol>
 
-    <!-- 粉紅豬 (Samantha) -->
+    <!-- 齋豬 (Samantha) -->
     <symbol id="pig-pink" viewBox="0 0 64 64">
       <path d="M12 24 C8 12, 16 8, 25 14 Z" fill="#FF8EB1"/>
       <path d="M14.5 22 C12.5 15, 17 12.5, 22.5 16 Z" fill="#FFDCE7"/>
@@ -78,8 +78,8 @@
         <span class="lock-heart">💖</span>
         <svg class="pig-svg pig-xl pig-right"><use href="#pig-pink"/></svg>
       </div>
-      <h1>黑豬 &amp; 粉紅豬 記帳本</h1>
-      <p>Anson (黑豬) &amp; Samantha (粉紅豬)<br/>屋企 50/50 即時同步 · 每部手機只需入一次密碼</p>
+      <h1>黑豬 &amp; 齋豬 記帳本</h1>
+      <p>Anson (黑豬) &amp; Samantha (齋豬)<br/>屋企 50/50 即時同步 · 每部手機只需入一次密碼</p>
       <div class="pass-wrap">
         <input id="passInput" class="lock-input" type="password" autocomplete="current-password" placeholder="輸入解鎖密碼" required />
         <button type="button" id="btnTogglePass" class="eye-btn" aria-label="顯示或隱藏密碼">👁️</button>
@@ -142,7 +142,7 @@
         <div class="kpi-box tint-cream">
           <div class="kpi-label">🪙 每人應付 (50%)</div>
           <div class="kpi-val num" id="kpiHalf">HK$0.00</div>
-          <div class="kpi-sub">黑豬 / 粉紅豬 各半</div>
+          <div class="kpi-sub">黑豬 / 齋豬 各半</div>
         </div>
       </div>
 
@@ -173,7 +173,7 @@
               <svg class="pig-svg pig-lg"><use href="#pig-pink"/></svg>
             </div>
             <div>
-              <div class="member-name">Samantha <span class="pig-nick pink">粉紅豬</span></div>
+              <div class="member-name">Samantha <span class="pig-nick pink">齋豬</span></div>
               <div class="member-meta num" id="samanthaPaidMeta">已墊支 HK$0.00</div>
             </div>
           </div>
@@ -259,7 +259,7 @@
             </button>
             <button type="button" class="payer-card-btn seg-btn" data-payer="Samantha">
               <svg class="pig-svg pig-md"><use href="#pig-pink"/></svg>
-              <span>粉紅豬 Samantha</span>
+              <span>齋豬 Samantha</span>
             </button>
           </div>
         </div>
@@ -343,7 +343,7 @@
         <div class="chips" id="payerFilterChips" style="margin-top:9px;">
           <button type="button" class="chip active" data-filter="ALL">全部</button>
           <button type="button" class="chip" data-filter="Anson"><svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> 黑豬 Anson</button>
-          <button type="button" class="chip" data-filter="Samantha"><svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> 粉紅豬 Samantha</button>
+          <button type="button" class="chip" data-filter="Samantha"><svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> 齋豬 Samantha</button>
         </div>
       </div>
       <section class="card"><div id="historyList"></div></section>
@@ -384,10 +384,10 @@
           <label>轉帳方向</label>
           <div class="segment" id="transferDirSeg">
             <button type="button" class="seg-btn active" data-from="Samantha" data-to="Anson">
-              <svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> → <svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> 粉紅→黑豬
+              <svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> → <svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> 齋豬→黑豬
             </button>
             <button type="button" class="seg-btn" data-from="Anson" data-to="Samantha">
-              <svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> → <svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> 黑豬→粉紅
+              <svg class="pig-svg pig-sm"><use href="#pig-black"/></svg> → <svg class="pig-svg pig-sm"><use href="#pig-pink"/></svg> 黑豬→齋豬
             </button>
           </div>
         </div>
