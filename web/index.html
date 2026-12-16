@@ -419,6 +419,100 @@
       </section>
     </main>
 
+    <!-- PAGE 5: 圖表分析 -->
+    <main id="page-stats" class="page">
+      <section class="card" style="padding:12px;">
+        <div class="segment three" id="statsPeriodSeg">
+          <button type="button" class="seg-btn active" data-period="7d">近 7 日</button>
+          <button type="button" class="seg-btn" data-period="month">今個月</button>
+          <button type="button" class="seg-btn" data-period="all">全部紀錄</button>
+        </div>
+        <div class="stats-range-sub">
+          <span id="statsRangeLabel">讀取中...</span>
+          <span class="num" id="statsRangeTotal">HK$0.00</span>
+        </div>
+      </section>
+
+      <!-- Produce Focus Card -->
+      <section class="card produce-hero">
+        <div class="card-title" style="margin-bottom:6px;">
+          <span>🥗 菜＋生果開支速覽</span>
+          <span class="produce-share-badge num" id="produceShareBadge">0%</span>
+        </div>
+        <div class="produce-head">
+          <div>
+            <div class="produce-big num" id="produceTotalVal">HK$0.00</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;" id="produceHalfSub">每人一半 HK$0.00</div>
+          </div>
+        </div>
+        <div class="produce-grid">
+          <div class="produce-pill fruit" id="pillFruit">
+            <div class="produce-pill-label">🍎 生果</div>
+            <div class="produce-pill-val num" id="statFruitVal">HK$0.00</div>
+            <div class="produce-pill-sub num" id="statFruitSub">每人 HK$0.00</div>
+          </div>
+          <div class="produce-pill veg" id="pillVeg">
+            <div class="produce-pill-label">🥬 蔬菜・菇・根莖</div>
+            <div class="produce-pill-val num" id="statVegVal">HK$0.00</div>
+            <div class="produce-pill-sub num" id="statVegSub">每人 HK$0.00</div>
+          </div>
+        </div>
+        <div class="produce-rates num" id="produceRatesBar">
+          <span>平均每週 HK$0.00</span>
+          <span>每人每日 HK$0.00</span>
+        </div>
+      </section>
+
+      <!-- Interactive Category Donut Chart -->
+      <section class="card">
+        <div class="card-title">
+          <span>🍩 消費分類佔比（撳分類睇明細）</span>
+          <span class="num" id="donutItemCount">0 項</span>
+        </div>
+        <div class="donut-layout">
+          <div class="donut-wrap">
+            <svg class="donut-svg" viewBox="0 0 120 120" id="donutSvg"></svg>
+            <div class="donut-center">
+              <div class="donut-center-label" id="donutCenterLabel">總消費</div>
+              <div class="donut-center-val num" id="donutCenterVal">HK$0.00</div>
+              <div class="donut-center-sub num" id="donutCenterSub">100%</div>
+            </div>
+          </div>
+          <div class="legend-list" id="catLegendList"></div>
+        </div>
+        <div id="catDrilldown" class="cat-drilldown hidden"></div>
+      </section>
+
+      <!-- Stacked Bar Trend Chart -->
+      <section class="card">
+        <div class="card-title">
+          <span>📈 消費趨勢（生果 vs 蔬菜 vs 其他）</span>
+        </div>
+        <div class="segment three" id="trendUnitSeg" style="margin-bottom:10px;">
+          <button type="button" class="seg-btn active" data-unit="day">按日</button>
+          <button type="button" class="seg-btn" data-unit="week">按週</button>
+          <button type="button" class="seg-btn" data-unit="month">按月</button>
+        </div>
+        <div class="trend-legend">
+          <span><i class="legend-dot" style="background:#FF7CA3;"></i>生果</span>
+          <span><i class="legend-dot" style="background:#55B889;"></i>蔬菜・菇・根莖</span>
+          <span><i class="legend-dot" style="background:#F6BD60;"></i>其他</span>
+        </div>
+        <div class="trend-scroll">
+          <div class="trend-chart" id="trendChart"></div>
+        </div>
+      </section>
+
+      <!-- Merchant Ranking -->
+      <section class="card">
+        <div class="card-title">
+          <span>🏪 常去商戶排行</span>
+          <span id="merchantCountLabel" class="num">0 間</span>
+        </div>
+        <div id="merchantRankList"></div>
+      </section>
+    </main>
+
     <!-- Bottom Navigation -->
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="home" onclick="window.__app.switchTab('home')">
@@ -427,11 +521,15 @@
       </button>
       <button class="nav-btn" data-tab="add" onclick="window.__app.switchTab('add')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-        <span>影單入數</span>
+        <span>入數</span>
       </button>
       <button class="nav-btn" data-tab="history" onclick="window.__app.switchTab('history')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
         <span>紀錄</span>
+      </button>
+      <button class="nav-btn" data-tab="stats" onclick="window.__app.switchTab('stats')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>分析</span>
       </button>
       <button class="nav-btn" data-tab="settle" onclick="window.__app.switchTab('settle')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>

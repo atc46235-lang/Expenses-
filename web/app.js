@@ -15,6 +15,9 @@
     receiptCropPct: 72,
     itemPhotoDataUrl: '',
     transferProofDataUrl: '',
+    statsPeriod: '7d',
+    trendUnit: 'day',
+    selectedCat: '',
   };
 
   function fmtHKD(n) {
@@ -254,6 +257,7 @@
 
     renderHistory();
     renderSettlePage();
+    renderStats();
   }
 
   function renderHistory() {
@@ -903,6 +907,447 @@
   });
   document.getElementById('btnSubmitTransfer').addEventListener('click', submitTransfer);
 
+  // ---- Analytics & Charts Engine ----
+  const CAT_DEFS = [
+    { key: 'fruit', label: '🍎 生果', short: '生果', color: '#FF7CA3' },
+    { key: 'veg', label: '🥬 蔬菜・菇・根莖', short: '蔬菜', color: '#55B889' },
+    { key: 'meat', label: '🥩 肉類・海鮮・蛋', short: '肉蛋', color: '#F4976C' },
+    { key: 'drink', label: '🥛 飲品・奶類・零食', short: '飲品零食', color: '#F6BD60' },
+    { key: 'other', label: '🧴 日用品・其他', short: '其他', color: '#9D91A6' },
+  ];
+
+  function classifyItem(name, note) {
+    const s = (String(name || '') + ' ' + String(note || '')).toLowerCase();
+    // 1. Drinks / Dairy / Snacks first (avoids 豆乳 matching 豆 or 果汁 matching 果)
+    if (
+      /(豆乳|豆漿|牛奶|鮮奶|燕麥奶|乳酪|芝士|牛油|奶茶|綠茶|紅茶|茶包|咖啡|果汁|汽水|可樂|梳打|礦泉水|飲品|軟糖|糖果|朱古力|巧克力|餅乾|薯片|麵包|方包|蛋糕|雪糕|雪條|布丁|零食|堅果|杏仁|合桃|gums|candy|chocolate|biscuit|cookie|snack|milk|soy|yogurt|cheese|butter|coffee|tea|juice|soda|water|bread|cake|ice cream)/.test(
+        s
+      )
+    ) {
+      return 'drink';
+    }
+    // 2. Fruits
+    if (
+      /(蜜柑|柑|橘|橙|蘋果|梨|駁梨|桃|水蜜桃|油桃|提子|葡萄|士多啤梨|草莓|藍莓|紅莓|黑莓|桑椹|莓|香蕉|蕉|西瓜|哈密瓜|密瓜|蜜瓜|木瓜|芒果|奇異果|檸檬|青檸|西柚|柚|火龍果|榴槤|車厘子|櫻桃|牛油果|番石榴|石榴|無花果|柿|荔枝|龍眼|菠蘿|鳳梨|楊桃|生果|水果|easy peeler|tangerine|clementine|mandarin|orange|apple|jazz|pear|peach|nectarine|grape|berry|strawberry|blueberry|banana|mango|kiwi|melon|watermelon|lemon|lime|grapefruit|pomelo|cherry|avocado|pineapple|plum|fruit)/.test(
+        s
+      )
+    ) {
+      return 'fruit';
+    }
+    // 3. Vegetables / Mushrooms / Roots / Herbs
+    if (
+      /(菜|小松菜|生菜|白菜|菜心|芥蘭|菠菜|通菜|莧菜|西洋菜|西蘭花|椰菜|椰菜花|羽衣甘藍|秋葵|苦瓜|青瓜|黃瓜|冬瓜|節瓜|南瓜|絲瓜|勝瓜|蕃茄|番茄|車厘茄|茄子|矮瓜|青椒|紅椒|彩椒|甜椒|辣椒|菇|杏鮑菇|雪白菇|鴻喜菇|金針菇|冬菇|香菇|秀珍菇|雞髀菇|木耳|番薯|蕃薯|地瓜|薯仔|馬鈴薯|淮山|山藥|長芋|芋頭|蘿蔔|紅蘿蔔|甘筍|白蘿蔔|蓮藕|蒜|薑|蔥|洋蔥|乾蔥|芫荽|西芹|芹菜|粟米|玉米|豆角|四季豆|荷蘭豆|蜜糖豆|毛豆|芽菜|豆腐|豆卜|腐竹|枝竹|筍|蘆筍|komatsuna|goya|nagaimo|garlic|ginger|onion|okra|mushroom|sweet potato|potato|tomato|spinach|broccoli|cauliflower|lettuce|cabbage|carrot|cucumber|eggplant|pepper|asparagus|corn|tofu|radish|daikon|yam|veg)/.test(
+        s
+      )
+    ) {
+      return 'veg';
+    }
+    // 4. Meat / Seafood / Eggs
+    if (
+      /(豬|牛|雞|鴨|鵝|羊|魚|三文魚|吞拿魚|鱈魚|蝦|蟹|帶子|元貝|蜆|青口|魷魚|墨魚|八爪魚|海鮮|肉|豬扒|牛扒|雞扒|雞翼|雞胸|肉丸|魚蛋|香腸|腸仔|火腿|煙肉|午餐肉|蛋|雞蛋|皮蛋|鹹蛋|pork|beef|chicken|duck|lamb|fish|salmon|tuna|shrimp|prawn|crab|scallop|squid|seafood|meat|steak|sausage|ham|bacon|egg)/.test(
+        s
+      )
+    ) {
+      return 'meat';
+    }
+    return 'other';
+  }
+
+  function parseYMD(str) {
+    const m = String(str || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function fmtYMD(dt) {
+    return (
+      dt.getFullYear() +
+      '-' +
+      String(dt.getMonth() + 1).padStart(2, '0') +
+      '-' +
+      String(dt.getDate()).padStart(2, '0')
+    );
+  }
+
+  function getMondayYMD(dateStr) {
+    const dt = parseYMD(dateStr);
+    if (!dt) return dateStr;
+    const day = dt.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    dt.setDate(dt.getDate() + diff);
+    return fmtYMD(dt);
+  }
+
+  function getStatsData() {
+    const receipts = state.data?.receipts || [];
+    const todayStr = todayLocal();
+    const dates = receipts.map((r) => r.date).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+    const anchorStr = dates.length && dates[dates.length - 1] > todayStr ? dates[dates.length - 1] : todayStr;
+    const anchorDt = parseYMD(anchorStr) || new Date();
+
+    let filtered = receipts;
+    let startStr = dates[0] || anchorStr;
+    let endStr = anchorStr;
+    let spanDays = 7;
+
+    if (state.statsPeriod === '7d') {
+      const startDt = new Date(anchorDt);
+      startDt.setDate(startDt.getDate() - 6);
+      startStr = fmtYMD(startDt);
+      endStr = anchorStr;
+      spanDays = 7;
+      filtered = receipts.filter((r) => r.date >= startStr && r.date <= endStr);
+    } else if (state.statsPeriod === 'month') {
+      const ym = anchorStr.slice(0, 7);
+      startStr = ym + '-01';
+      endStr = anchorStr;
+      const sDt = parseYMD(startStr);
+      spanDays = Math.max(1, Math.round((anchorDt - sDt) / 86400000) + 1);
+      filtered = receipts.filter((r) => String(r.date || '').startsWith(ym));
+    } else {
+      if (dates.length) {
+        startStr = dates[0];
+        endStr = dates[dates.length - 1];
+        const sDt = parseYMD(startStr);
+        const eDt = parseYMD(endStr);
+        spanDays = Math.max(1, Math.round((eDt - sDt) / 86400000) + 1);
+      } else {
+        spanDays = 1;
+      }
+    }
+
+    // Build flat entries so every dollar of every receipt is accounted for
+    const entries = [];
+    for (const r of filtered) {
+      if (Array.isArray(r.items) && r.items.length) {
+        for (const it of r.items) {
+          entries.push({
+            receiptId: r.id,
+            date: r.date,
+            time: r.time || '',
+            merchant: r.merchant,
+            payer: r.payer,
+            name: it.name,
+            qty: it.qty,
+            amount: Number(it.finalPrice) || 0,
+            note: it.note || '',
+            cat: classifyItem(it.name, it.note),
+          });
+        }
+      } else {
+        entries.push({
+          receiptId: r.id,
+          date: r.date,
+          time: r.time || '',
+          merchant: r.merchant,
+          payer: r.payer,
+          name: r.summary || r.merchant,
+          qty: 1,
+          amount: Number(r.total) || 0,
+          note: r.note || '',
+          cat: classifyItem(r.summary || r.merchant, r.note),
+        });
+      }
+    }
+
+    return { filtered, entries, startStr, endStr, spanDays };
+  }
+
+  function selectCat(catKey) {
+    state.selectedCat = state.selectedCat === catKey ? '' : catKey;
+    renderStats();
+  }
+
+  function renderStats() {
+    if (!state.data) return;
+    const { filtered, entries, startStr, endStr, spanDays } = getStatsData();
+    const total = Math.round(entries.reduce((s, e) => s + e.amount, 0) * 100) / 100;
+
+    document.getElementById('statsRangeLabel').textContent = `${startStr} 至 ${endStr}（${spanDays} 日 · ${filtered.length} 張單）`;
+    document.getElementById('statsRangeTotal').textContent = fmtHKD(total);
+
+    // Group by category
+    const byCat = {};
+    for (const c of CAT_DEFS) byCat[c.key] = { ...c, amount: 0, items: [] };
+    for (const e of entries) {
+      const bucket = byCat[e.cat] || byCat.other;
+      bucket.amount = Math.round((bucket.amount + e.amount) * 100) / 100;
+      bucket.items.push(e);
+    }
+
+    const fruitAmt = byCat.fruit.amount;
+    const vegAmt = byCat.veg.amount;
+    const produceAmt = Math.round((fruitAmt + vegAmt) * 100) / 100;
+    const produceShare = total > 0 ? Math.round((produceAmt / total) * 1000) / 10 : 0;
+    const weeklyProduce = spanDays <= 7 ? produceAmt : (produceAmt / spanDays) * 7;
+    const dailyPerPerson = produceAmt / (Math.max(1, spanDays) * 2);
+
+    document.getElementById('produceShareBadge').textContent = `佔總開支 ${produceShare.toFixed(1)}%`;
+    document.getElementById('produceTotalVal').textContent = fmtHKD(produceAmt);
+    document.getElementById('produceHalfSub').textContent = `每人一半 ${fmtHKD(produceAmt / 2)}（共 ${byCat.fruit.items.length + byCat.veg.items.length} 項蔬果）`;
+    document.getElementById('statFruitVal').textContent = fmtHKD(fruitAmt);
+    document.getElementById('statFruitSub').textContent = `每人 ${fmtHKD(fruitAmt / 2)} · ${byCat.fruit.items.length} 項`;
+    document.getElementById('statVegVal').textContent = fmtHKD(vegAmt);
+    document.getElementById('statVegSub').textContent = `每人 ${fmtHKD(vegAmt / 2)} · ${byCat.veg.items.length} 項`;
+    document.getElementById('produceRatesBar').innerHTML = `
+      <span>📅 約每週 ${fmtHKD(weeklyProduce)}（每人 ${fmtHKD(weeklyProduce / 2)}）</span>
+      <span>🐷 每人每日 ${fmtHKD(dailyPerPerson)}</span>
+    `;
+
+    // Donut Chart
+    const activeCats = CAT_DEFS.map((c) => byCat[c.key]).filter((c) => c.amount > 0);
+    document.getElementById('donutItemCount').textContent = `${entries.length} 項`;
+    const r = 44;
+    const circ = 2 * Math.PI * r;
+    const svg = document.getElementById('donutSvg');
+    if (total <= 0) {
+      svg.innerHTML = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="#F4E9ED" stroke-width="18" />`;
+      document.getElementById('donutCenterLabel').textContent = '暫無紀錄';
+      document.getElementById('donutCenterVal').textContent = 'HK$0.00';
+      document.getElementById('donutCenterSub').textContent = '0%';
+    } else {
+      let offset = 0;
+      const segs = activeCats.map((c) => {
+        const frac = c.amount / total;
+        const len = Math.max(frac * circ - 1.5, 1);
+        const isSel = state.selectedCat === c.key;
+        const dim = state.selectedCat && !isSel ? '0.38' : '1';
+        const sw = isSel ? 21 : 17;
+        const el = `<circle class="donut-seg" cx="60" cy="60" r="${r}" fill="none" stroke="${c.color}" stroke-width="${sw}" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" stroke-linecap="butt" opacity="${dim}" onclick="window.__app.selectCat('${c.key}')" />`;
+        offset += frac * circ;
+        return el;
+      });
+      svg.innerHTML = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="#FAF0F4" stroke-width="17" />` + segs.join('');
+
+      const sel = state.selectedCat && byCat[state.selectedCat]?.amount > 0 ? byCat[state.selectedCat] : null;
+      if (sel) {
+        const pct = ((sel.amount / total) * 100).toFixed(1) + '%';
+        document.getElementById('donutCenterLabel').textContent = sel.short;
+        document.getElementById('donutCenterVal').textContent = fmtHKD(sel.amount);
+        document.getElementById('donutCenterSub').textContent = pct;
+      } else {
+        document.getElementById('donutCenterLabel').textContent = '總消費';
+        document.getElementById('donutCenterVal').textContent = fmtHKD(total);
+        document.getElementById('donutCenterSub').textContent = `每人 ${fmtHKD(total / 2)}`;
+      }
+    }
+
+    // Category Legend
+    const legendEl = document.getElementById('catLegendList');
+    if (!activeCats.length) {
+      legendEl.innerHTML = '<div class="empty-state" style="padding:12px;">呢段時間未有消費紀錄</div>';
+    } else {
+      legendEl.innerHTML = activeCats
+        .sort((a, b) => b.amount - a.amount)
+        .map((c) => {
+          const pct = total > 0 ? ((c.amount / total) * 100).toFixed(1) : '0.0';
+          const isSel = state.selectedCat === c.key;
+          return `
+            <div class="legend-row ${isSel ? 'active' : ''}" onclick="window.__app.selectCat('${c.key}')">
+              <div class="legend-left">
+                <span class="legend-dot" style="background:${c.color};"></span>
+                <div>
+                  <div class="legend-name">${c.label}</div>
+                  <div class="legend-cnt">${c.items.length} 項 · 每人 ${fmtHKD(c.amount / 2)}</div>
+                </div>
+              </div>
+              <div class="legend-right">
+                <div class="legend-amt num">${fmtHKD(c.amount)}</div>
+                <div class="legend-pct num">${pct}%</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // Category Drilldown
+    const drillEl = document.getElementById('catDrilldown');
+    const selCatObj = state.selectedCat && byCat[state.selectedCat]?.items.length ? byCat[state.selectedCat] : null;
+    if (selCatObj) {
+      drillEl.classList.remove('hidden');
+      drillEl.innerHTML = `
+        <div class="cat-drill-head">
+          <span>${selCatObj.label}明細（${selCatObj.items.length} 項）</span>
+          <button type="button" style="border:none;background:none;color:var(--text-muted);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;" onclick="window.__app.selectCat('')">收起 ×</button>
+        </div>
+        ${selCatObj.items
+          .map(
+            (it) => `
+          <div class="receipt-item" style="padding:8px 2px;" onclick="window.__app.openDetail('${escapeHtml(it.receiptId)}')">
+            <div style="min-width:0;flex:1;">
+              <div class="receipt-merchant" style="font-size:13.5px;">${escapeHtml(it.name)}</div>
+              <div class="receipt-meta" style="margin-top:3px;">
+                <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${escapeHtml(it.payer)}</span>
+                <span>${escapeHtml(it.merchant)}</span>
+                <span>${escapeHtml(it.date)}</span>
+              </div>
+            </div>
+            <div class="receipt-right">
+              <div class="receipt-total num" style="font-size:14px;">${fmtHKD(it.amount)}</div>
+            </div>
+          </div>`
+          )
+          .join('')}
+      `;
+    } else {
+      drillEl.classList.add('hidden');
+      drillEl.innerHTML = '';
+    }
+
+    // Stacked Trend Chart (uses all receipts for week/month, or filtered 7 days for day)
+    renderTrendChart(entries, startStr, endStr);
+
+    // Merchant Ranking
+    const merchMap = new Map();
+    for (const r of filtered) {
+      const mKey = r.merchant || '未命名商戶';
+      if (!merchMap.has(mKey)) merchMap.set(mKey, { name: mKey, total: 0, count: 0 });
+      const obj = merchMap.get(mKey);
+      obj.total = Math.round((obj.total + (Number(r.total) || 0)) * 100) / 100;
+      obj.count += 1;
+    }
+    const merchList = Array.from(merchMap.values()).sort((a, b) => b.total - a.total);
+    document.getElementById('merchantCountLabel').textContent = `${merchList.length} 間`;
+    const maxMerch = merchList.length ? merchList[0].total : 1;
+    document.getElementById('merchantRankList').innerHTML = merchList.length
+      ? merchList
+          .map(
+            (m) => `
+          <div class="merchant-row">
+            <div class="merchant-top">
+              <span class="merchant-name">${escapeHtml(m.name)} <span style="font-size:11px;color:var(--text-muted);font-weight:600;">(${m.count}單)</span></span>
+              <span class="num">${fmtHKD(m.total)}</span>
+            </div>
+            <div class="merchant-bar-track">
+              <div class="merchant-bar-fill" style="width:${Math.max(6, Math.round((m.total / maxMerch) * 100))}%"></div>
+            </div>
+          </div>`
+          )
+          .join('')
+      : '<div class="empty-state" style="padding:12px;">暫無商戶紀錄</div>';
+  }
+
+  function renderTrendChart(periodEntries, startStr, endStr) {
+    const unit = state.trendUnit;
+    const allReceipts = state.data?.receipts || [];
+    const sourceEntries = [];
+    if (unit === 'day' && state.statsPeriod === '7d') {
+      sourceEntries.push(...periodEntries);
+    } else {
+      for (const r of allReceipts) {
+        if (Array.isArray(r.items) && r.items.length) {
+          for (const it of r.items) {
+            sourceEntries.push({ date: r.date, amount: Number(it.finalPrice) || 0, cat: classifyItem(it.name, it.note) });
+          }
+        } else {
+          sourceEntries.push({ date: r.date, amount: Number(r.total) || 0, cat: classifyItem(r.summary || r.merchant, r.note) });
+        }
+      }
+    }
+
+    const buckets = new Map();
+    if (unit === 'day') {
+      if (state.statsPeriod === '7d') {
+        const sDt = parseYMD(startStr);
+        for (let i = 0; i < 7; i++) {
+          const dt = new Date(sDt);
+          dt.setDate(sDt.getDate() + i);
+          const k = fmtYMD(dt);
+          buckets.set(k, { key: k, label: k.slice(5).replace('-', '/'), fruit: 0, veg: 0, other: 0 });
+        }
+      }
+      for (const e of sourceEntries) {
+        if (!e.date) continue;
+        if (!buckets.has(e.date)) {
+          buckets.set(e.date, { key: e.date, label: e.date.slice(5).replace('-', '/'), fruit: 0, veg: 0, other: 0 });
+        }
+        const b = buckets.get(e.date);
+        if (e.cat === 'fruit') b.fruit += e.amount;
+        else if (e.cat === 'veg') b.veg += e.amount;
+        else b.other += e.amount;
+      }
+    } else if (unit === 'week') {
+      for (const e of sourceEntries) {
+        if (!e.date) continue;
+        const wk = getMondayYMD(e.date);
+        if (!buckets.has(wk)) {
+          buckets.set(wk, { key: wk, label: wk.slice(5).replace('-', '/') + '週', fruit: 0, veg: 0, other: 0 });
+        }
+        const b = buckets.get(wk);
+        if (e.cat === 'fruit') b.fruit += e.amount;
+        else if (e.cat === 'veg') b.veg += e.amount;
+        else b.other += e.amount;
+      }
+    } else {
+      for (const e of sourceEntries) {
+        if (!e.date) continue;
+        const ym = e.date.slice(0, 7);
+        if (!buckets.has(ym)) {
+          buckets.set(ym, { key: ym, label: ym.slice(2).replace('-', '/'), fruit: 0, veg: 0, other: 0 });
+        }
+        const b = buckets.get(ym);
+        if (e.cat === 'fruit') b.fruit += e.amount;
+        else if (e.cat === 'veg') b.veg += e.amount;
+        else b.other += e.amount;
+      }
+    }
+
+    let list = Array.from(buckets.values()).sort((a, b) => a.key.localeCompare(b.key));
+    if (list.length > 8) list = list.slice(-8);
+
+    const chartEl = document.getElementById('trendChart');
+    if (!list.length) {
+      chartEl.innerHTML = '<div class="empty-state" style="width:100%;padding:16px;">暫無消費趨勢數據</div>';
+      return;
+    }
+
+    const maxVal = Math.max(1, ...list.map((b) => b.fruit + b.veg + b.other));
+    chartEl.innerHTML = list
+      .map((b) => {
+        const sum = Math.round((b.fruit + b.veg + b.other) * 100) / 100;
+        const fH = b.fruit > 0 ? Math.max(4, Math.round((b.fruit / maxVal) * 100)) : 0;
+        const vH = b.veg > 0 ? Math.max(4, Math.round((b.veg / maxVal) * 100)) : 0;
+        const oH = b.other > 0 ? Math.max(4, Math.round((b.other / maxVal) * 100)) : 0;
+        const valText = sum > 0 ? '$' + Math.round(sum) : '$0';
+        return `
+          <div class="trend-col">
+            <div class="trend-val num ${sum <= 0 ? 'zero' : ''}">${valText}</div>
+            <div class="trend-track">
+              ${fH ? `<div class="trend-seg" style="height:${fH}%;background:#FF7CA3;" title="生果 ${fmtHKD(b.fruit)}"></div>` : ''}
+              ${vH ? `<div class="trend-seg" style="height:${vH}%;background:#55B889;" title="蔬菜 ${fmtHKD(b.veg)}"></div>` : ''}
+              ${oH ? `<div class="trend-seg" style="height:${oH}%;background:#F6BD60;" title="其他 ${fmtHKD(b.other)}"></div>` : ''}
+            </div>
+            <div class="trend-lbl num">${escapeHtml(b.label)}</div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  document.querySelectorAll('#statsPeriodSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.statsPeriod = btn.dataset.period;
+      state.selectedCat = '';
+      document.querySelectorAll('#statsPeriodSeg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      // Auto-pick best trend granularity
+      state.trendUnit = state.statsPeriod === '7d' ? 'day' : 'week';
+      document.querySelectorAll('#trendUnitSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.unit === state.trendUnit));
+      renderStats();
+    });
+  });
+
+  document.querySelectorAll('#trendUnitSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.trendUnit = btn.dataset.unit;
+      document.querySelectorAll('#trendUnitSeg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      renderStats();
+    });
+  });
+
+  document.getElementById('pillFruit').addEventListener('click', () => selectCat('fruit'));
+  document.getElementById('pillVeg').addEventListener('click', () => selectCat('veg'));
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeLightbox();
@@ -910,7 +1355,7 @@
     }
   });
 
-  window.__app = { switchTab, openDetail, closeDetail, openLightbox, closeLightbox, deleteReceipt, deleteTransfer };
+  window.__app = { switchTab, openDetail, closeDetail, openLightbox, closeLightbox, deleteReceipt, deleteTransfer, selectCat };
 
   // Init
   document.getElementById('inDate').value = todayLocal();
