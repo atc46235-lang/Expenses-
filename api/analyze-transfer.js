@@ -109,9 +109,9 @@ async function callGeminiDirect(base64Data, mimeType, apiKey) {
 async function callOpenRouter(dataUrl, apiKey) {
   const candidates = [
     process.env.OPENROUTER_MODEL,
-    'google/gemma-4-31b-it:free',
-    'google/gemma-4-26b-a4b-it:free',
     'nvidia/nemotron-3.5-super-vl:free',
+    'google/gemma-4-26b-a4b-it:free',
+    'google/gemma-4-31b-it:free',
     'openrouter/free',
   ].filter(Boolean);
 
@@ -120,6 +120,7 @@ async function callOpenRouter(dataUrl, apiKey) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
+        signal: AbortSignal.timeout(11000),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
@@ -129,6 +130,7 @@ async function callOpenRouter(dataUrl, apiKey) {
         body: JSON.stringify({
           model,
           temperature: 0.1,
+          max_tokens: 600,
           messages: [
             {
               role: 'user',
