@@ -138,62 +138,70 @@ async function callGeminiDirect(base64Data, mimeType, apiKey) {
   return { parsed: extractJsonObject(rawText), modelUsed: model };
 }
 
-async function callOpenRouter(dataUrl, apiKey) {
-  const candidates = [
-    process.env.OPENROUTER_MODEL,
-    'nvidia/nemotron-3.5-super-vl:free',
-    'google/gemma-4-26b-a4b-it:free',
-    'google/gemma-4-31b-it:free',
-    'openrouter/free',
-  ].filter(Boolean);
-
-  const errors = [];
-  for (const model of candidates) {
-    try {
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        signal: AbortSignal.timeout(11000),
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-          'HTTP-Referer': 'https://expenses-home.vercel.app',
-          'X-Title': 'Home Expenses Ledger',
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          max_tokens: 1400,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: buildPrompt() },
-                { type: 'image_url', image_url: { url: dataUrl } },
-              ],
-            },
+async function callSingleOpenRouterModel(model, dataUrl, apiKey, signal) {
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+      'HTTP-Referer': 'https://expenses-home.vercel.app',
+      'X-Title': 'Home Expenses Ledger',
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.1,
+      max_tokens: 1400,
+      reasoning: { effort: 'low' },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: buildPrompt() },
+            { type: 'image_url', image_url: { url: dataUrl } },
           ],
-        }),
-      });
-      const text = await res.text();
-      if (!res.ok) {
-        errors.push(`${model}: HTTP ${res.status}`);
-        continue;
-      }
-      const json = JSON.parse(text);
-      const content = json?.choices?.[0]?.message?.content;
-      const rawText = Array.isArray(content)
-        ? content.map((c) => c.text || '').join('\n')
-        : String(content || '');
-      if (!rawText) {
-        errors.push(`${model}: empty response`);
-        continue;
-      }
-      return { parsed: extractJsonObject(rawText), modelUsed: json?.model || model };
-    } catch (err) {
-      errors.push(`${model}: ${err.message}`);
-    }
+        },
+      ],
+    }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
+  const json = JSON.parse(text);
+  const content = json?.choices?.[0]?.message?.content;
+  const rawText = Array.isArray(content)
+    ? content.map((c) => c.text || '').join('\n')
+    : String(content || '');
+  if (!rawText) throw new Error(`${model}: empty response`);
+  return { parsed: extractJsonObject(rawText), modelUsed: json?.model || model };
+}
+
+async function callOpenRouter(dataUrl, apiKey) {
+  const candidates = Array.from(
+    new Set(
+      [
+        process.env.OPENROUTER_MODEL,
+        'nvidia/nemotron-3.5-super-vl:free',
+        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+        'google/gemma-4-26b-a4b-it:free',
+        'google/gemma-4-31b-it:free',
+      ].filter(Boolean)
+    )
+  );
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(new Error('timeout')), 24000);
+  try {
+    const winner = await Promise.any(
+      candidates.map((model) => callSingleOpenRouterModel(model, dataUrl, apiKey, ac.signal))
+    );
+    ac.abort();
+    return winner;
+  } catch (aggErr) {
+    const errs = Array.isArray(aggErr?.errors) ? aggErr.errors.map((e) => e.message) : [aggErr?.message || 'unknown'];
+    throw new Error(`OpenRouter AI 讀單暫時繁忙（${errs.slice(0, 2).join('；')}），可重試或手動輸入`);
+  } finally {
+    clearTimeout(timer);
   }
-  throw new Error(`OpenRouter AI 讀單暫時繁忙（${errors.slice(0, 2).join('；')}），可重試或手動輸入`);
 }
 
 export default async function handler(req, res) {
