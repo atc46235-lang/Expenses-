@@ -37,9 +37,8 @@ function buildTransferPrompt() {
 
 function extractJsonObject(rawText) {
   const cleaned = String(rawText || '')
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/i, '')
-    .replace(/```\s*$/i, '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/```(?:json)?/gi, '')
     .trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
@@ -107,6 +106,23 @@ async function callGeminiDirect(base64Data, mimeType, apiKey) {
 }
 
 async function callSingleOpenRouterModel(model, dataUrl, apiKey, signal) {
+  const shortName = model.split('/').pop().replace(':free', '');
+  const isMandatoryReasoning = /reasoning/i.test(model);
+  const bodyObj = {
+    model,
+    temperature: 0.1,
+    max_tokens: isMandatoryReasoning ? 2000 : 1024,
+    reasoning: isMandatoryReasoning ? { effort: 'minimal', exclude: true } : { enabled: false },
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: buildTransferPrompt() },
+          { type: 'image_url', image_url: { url: dataUrl } },
+        ],
+      },
+    ],
+  };
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     signal,
@@ -116,31 +132,21 @@ async function callSingleOpenRouterModel(model, dataUrl, apiKey, signal) {
       'HTTP-Referer': 'https://expenses-home.vercel.app',
       'X-Title': 'Home Expenses Ledger',
     },
-    body: JSON.stringify({
-      model,
-      temperature: 0.1,
-      max_tokens: 600,
-      reasoning: { effort: 'low' },
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: buildTransferPrompt() },
-            { type: 'image_url', image_url: { url: dataUrl } },
-          ],
-        },
-      ],
-    }),
+    body: JSON.stringify(bodyObj),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`${shortName}: HTTP ${res.status}`);
   const json = JSON.parse(text);
   const content = json?.choices?.[0]?.message?.content;
   const rawText = Array.isArray(content)
     ? content.map((c) => c.text || '').join('\n')
     : String(content || '');
-  if (!rawText) throw new Error(`${model}: empty response`);
-  return { parsed: extractJsonObject(rawText), modelUsed: json?.model || model };
+  if (!rawText) throw new Error(`${shortName}: empty`);
+  try {
+    return { parsed: extractJsonObject(rawText), modelUsed: json?.model || model };
+  } catch (e) {
+    throw new Error(`${shortName}: bad JSON`);
+  }
 }
 
 async function callOpenRouter(dataUrl, apiKey) {
@@ -148,16 +154,17 @@ async function callOpenRouter(dataUrl, apiKey) {
     new Set(
       [
         process.env.OPENROUTER_MODEL,
-        'nvidia/nemotron-3.5-super-vl:free',
-        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
         'google/gemma-4-26b-a4b-it:free',
         'google/gemma-4-31b-it:free',
+        'nvidia/nemotron-3.5-super-vl:free',
+        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+        'openrouter/free',
       ].filter(Boolean)
     )
   );
 
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(new Error('timeout')), 24000);
+  const timer = setTimeout(() => ac.abort(new Error('timeout')), 25000);
   try {
     const winner = await Promise.any(
       candidates.map((model) => callSingleOpenRouterModel(model, dataUrl, apiKey, ac.signal))
@@ -166,7 +173,7 @@ async function callOpenRouter(dataUrl, apiKey) {
     return winner;
   } catch (aggErr) {
     const errs = Array.isArray(aggErr?.errors) ? aggErr.errors.map((e) => e.message) : [aggErr?.message || 'unknown'];
-    throw new Error(`AI 識別過數截圖暫時繁忙（${errs.slice(0, 2).join('；')}），可重試或手動輸入`);
+    throw new Error(`AI 識別過數截圖暫時繁忙（${errs.join('；')}），可重試或手動輸入`);
   } finally {
     clearTimeout(timer);
   }
