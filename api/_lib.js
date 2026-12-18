@@ -200,7 +200,9 @@ export function sanitizeNote(val) {
     .filter(
       (p) =>
         p &&
-        !/(auth|approval|customer|card|visa|master|amex|tid|mid|rrn|aid|batch|trace|yata-fans|會員|信用卡|\+fun|@|\d{8,})/i.test(p)
+        !/(auth|approval|customer|card|visa|master|amex|tid|mid|rrn|aid|batch|trace|yata-fans|會員|信用卡|\+fun|@|account\s*no|account\s*number|meter\s*no|meter\s*number|賬戶號碼|帳戶號碼|戶口號碼|電錶|水錶|flat\s+\d|estate\b|\d{7,})/i.test(
+          p
+        )
     )
     .join('；');
 }

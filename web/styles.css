@@ -1043,12 +1043,37 @@ html, body {
 .merchant-bar-fill.dining {
   background: linear-gradient(90deg, #FFA57A, #F06D3B);
 }
+.merchant-bar-fill.utility {
+  background: linear-gradient(90deg, #74C0FC, #3B82F6);
+}
 
-/* Dining Out Badges & Highlight Card */
+/* Dining & Utility Badges & Highlight Cards */
 .tag.dining {
   padding: 2px 8px;
   background: #FFF0E6;
   color: #C94E1D;
+}
+.tag.utility {
+  padding: 2px 8px;
+  background: #E8F4FF;
+  color: #1A67A8;
+}
+.utility-hero {
+  background: linear-gradient(140deg, #FFFDFB 0%, #EAF6FF 65%, #F2F0FF 100%);
+  border: 1.5px solid rgba(78, 168, 222, 0.34);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.utility-hero:active { transform: scale(0.985); }
+.utility-share-badge {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #1A67A8;
+  border: 1px solid rgba(26, 103, 168, 0.20);
+  white-space: nowrap;
 }
 .dining-hero {
   background: linear-gradient(140deg, #FFFDFB 0%, #FFF1E6 65%, #FFEAF2 100%);

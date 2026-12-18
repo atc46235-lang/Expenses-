@@ -286,15 +286,16 @@
 
         <div class="field">
           <label>消費類型（AI 讀單會自動判斷）</label>
-          <div class="segment" id="receiptTypeSeg">
-            <button type="button" class="seg-btn active" data-rtype="grocery">🛒 屋企買嘢 / 超市</button>
-            <button type="button" class="seg-btn" data-rtype="dining">🍽️ 餐廳 / 出街食飯</button>
+          <div class="segment three" id="receiptTypeSeg">
+            <button type="button" class="seg-btn active" data-rtype="grocery">🛒 買嘢超市</button>
+            <button type="button" class="seg-btn" data-rtype="dining">🍽️ 餐廳食飯</button>
+            <button type="button" class="seg-btn" data-rtype="utility">⚡ 水電煤單</button>
           </div>
         </div>
 
         <div class="field">
-          <label>商戶 / 餐廳名稱 *</label>
-          <input id="inMerchant" class="input" type="text" placeholder="例如：YATA 一田、M&amp;S、功德林、餐廳名稱" />
+          <label>商戶 / 餐廳 / 公用事業 *</label>
+          <input id="inMerchant" class="input" type="text" placeholder="例如：YATA 一田、功德林、港燈 HK Electric" />
         </div>
 
         <div class="grid-2">
@@ -377,6 +378,7 @@
           <button type="button" class="chip active" data-tfilter="ALL">全部類型</button>
           <button type="button" class="chip" data-tfilter="grocery">🛒 買嘢超市</button>
           <button type="button" class="chip" data-tfilter="dining">🍽️ 餐廳食飯</button>
+          <button type="button" class="chip" data-tfilter="utility">⚡ 水電煤單</button>
         </div>
       </div>
       <section class="card"><div id="historyList"></div></section>
@@ -520,6 +522,24 @@
         </div>
       </section>
 
+      <!-- Utility Bills Focus Card -->
+      <section class="card utility-hero" id="utilityHeroCard">
+        <div class="card-title" style="margin-bottom:6px;">
+          <span>⚡ 水電煤・屋企賬單速覽</span>
+          <span class="utility-share-badge num" id="utilityShareBadge">0%</span>
+        </div>
+        <div class="dining-row">
+          <div>
+            <div class="produce-big num" id="utilityTotalVal">HK$0.00</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;" id="utilityHalfSub">每人一半 HK$0.00 · 0 張賬單</div>
+          </div>
+        </div>
+        <div class="dining-meta-pills num" id="utilityRatesBar">
+          <span>💡 電費・水費・煤氣・寬頻・管理費</span>
+          <span>撳入睇明細 →</span>
+        </div>
+      </section>
+
       <!-- Interactive Category Donut Chart -->
       <section class="card">
         <div class="card-title">
@@ -543,7 +563,7 @@
       <!-- Stacked Bar Trend Chart -->
       <section class="card">
         <div class="card-title">
-          <span>📈 消費趨勢（餐廳 vs 蔬果 vs 其他）</span>
+          <span>📈 消費趨勢（餐廳 / 水電煤 / 蔬果 / 其他）</span>
         </div>
         <div class="segment three" id="trendUnitSeg" style="margin-bottom:10px;">
           <button type="button" class="seg-btn active" data-unit="day">按日</button>
@@ -551,7 +571,8 @@
           <button type="button" class="seg-btn" data-unit="month">按月</button>
         </div>
         <div class="trend-legend">
-          <span><i class="legend-dot" style="background:#FF8A5B;"></i>餐廳食飯</span>
+          <span><i class="legend-dot" style="background:#FF8A5B;"></i>餐廳</span>
+          <span><i class="legend-dot" style="background:#4EA8DE;"></i>水電煤</span>
           <span><i class="legend-dot" style="background:#FF7CA3;"></i>生果</span>
           <span><i class="legend-dot" style="background:#55B889;"></i>蔬菜</span>
           <span><i class="legend-dot" style="background:#F6BD60;"></i>其他</span>

@@ -332,20 +332,39 @@
 
   function cleanDisplayNote(note) {
     return String(note || '')
-      .replace(/^\s*\[餐廳用餐\]\s*/i, '')
+      .replace(/^\s*\[(餐廳用餐|水電煤賬單)\]\s*/gi, '')
       .trim();
   }
 
   const SUPERMARKET_RE =
     /(\byata\b|一田|don\s*don\s*donki|\bdonki\b|驚安|wellcome|惠康|parknshop|百佳|\bm\s*&\s*s\b|marks\s*&\s*spencer|馬莎|best\s*mart\s*360|優品\s*360|\baeon\b|永旺|city'?super|market\s*place|jasons|\bfusion\b|\btaste\b|\b759\b|阿信屋|mannings|萬寧|watsons|屈臣氏|hktvmall|大生生活|佳宝|佳寶|sogo|崇光|街市|超市|supermarket|grocery|groceries|藥房|pharmacy|muji|無印|ikea|宜家|uny|apita|fresh|新鮮生活|3hreesixty)/i;
 
+  const UTILITY_MERCHANT_RE =
+    /(港燈|香港電燈|hk\s*electric|hkelectric|hongkong\s*electric|中電|中華電力|\bclp\b|煤氣|中華煤氣|towngas|水務署|水費|電費|煤氣費|寬頻|hkbn|香港寬頻|netvigator|網上行|pccw|hkt|csl|smartone|3hk|管理費|物業管理|差餉|地租|utility|electricity|water\s*bill|gas\s*bill|broadband)/i;
+
+  const UTILITY_ITEM_RE = /(電費|基本電費|燃料調整費|特別電費補貼|用電|水費|排污費|煤氣費|寬頻費|管理費|差餉|basic\s*charge|fuel\s*clause|electricity\s*subsidy|tariff)/i;
+
   const DINING_MERCHANT_RE =
     /(功德林|素食|齋|餐廳|茶餐廳|冰室|冰廳|酒樓|酒家|小廚|小館|私房菜|飯店|大排檔|茶居|點心|飲茶|拉麵|烏冬|麵家|麵館|車仔麵|雲吞麵|米線|譚仔|三哥|壽司|刺身|居酒屋|燒肉|烤肉|火鍋|打邊爐|放題|串燒|餃子|粥品|糖水|甜品|咖啡|茶室|西餐廳|扒房|海鮮坊|大家樂|大快活|美心|麥當勞|肯德基|薩莉亞|壽司郎|元氣|爭鮮|敏華|翠華|紅茶|太興|稻香|利苑|添好運|海底撈|牛角|溫野菜|一蘭|吉野家|食其家|sukiya|mos\s*burger|five\s*guys|shake\s*shack|pizza|burger|cafe|coffee|bistro|kitchen|restaurant|dining|diner|sushi|ramen|udon|izakaya|grill|noodle|dim\s*sum|vegetarian|vegan|eatery|bakery|foodpanda|keeta|deliveroo|uber\s*eats)/i;
 
   const DINING_ITEM_RE = /(服務費|加一|茶位|茶芥|茶\/水|堂食|煲仔飯|二人餐|套餐|午市|晚市|下午茶餐)/i;
 
+  function isUtilityReceipt(r) {
+    if (!r) return false;
+    const note = String(r.note || '');
+    if (/\[水電煤賬單\]/i.test(note)) return true;
+    const merchant = String(r.merchant || '');
+    if (UTILITY_MERCHANT_RE.test(merchant)) return true;
+    const items = Array.isArray(r.items) ? r.items : [];
+    if (items.some((it) => UTILITY_ITEM_RE.test(String(it.name || '') + ' ' + String(it.note || '')))) {
+      return true;
+    }
+    return false;
+  }
+
   function isDiningReceipt(r) {
     if (!r) return false;
+    if (isUtilityReceipt(r)) return false;
     const note = String(r.note || '');
     if (/\[餐廳用餐\]/i.test(note)) return true;
     const merchant = String(r.merchant || '');
@@ -359,9 +378,21 @@
     return false;
   }
 
+  function getReceiptType(r) {
+    if (isUtilityReceipt(r)) return 'utility';
+    if (isDiningReceipt(r)) return 'dining';
+    return 'grocery';
+  }
+
+  function renderTypeBadge(rtype) {
+    if (rtype === 'utility') return '<span class="tag utility">⚡ 水電煤</span>';
+    if (rtype === 'dining') return '<span class="tag dining">🍽️ 餐廳</span>';
+    return '';
+  }
+
   function renderReceiptRow(r) {
     const isSam = r.payer === 'Samantha';
-    const isDin = isDiningReceipt(r);
+    const rtype = getReceiptType(r);
     const pCount = (r.photos || []).length;
     return `
       <div class="receipt-item" onclick="window.__app.openDetail('${escapeHtml(r.id)}')">
@@ -370,7 +401,7 @@
           <div class="receipt-summary">${escapeHtml(r.summary || '（無項目摘要）')}</div>
           <div class="receipt-meta">
             <span class="tag ${isSam ? 'samantha' : ''}">${pigIcon(r.payer)} ${pigNick(r.payer)} 俾</span>
-            ${isDin ? '<span class="tag dining">🍽️ 餐廳</span>' : ''}
+            ${renderTypeBadge(rtype)}
             <span>${escapeHtml(r.id)}</span>
             <span>${escapeHtml(r.date)}${r.time ? ' ' + escapeHtml(r.time) : ''}</span>
             ${pCount ? `<span class="tag photo">📷 ${pCount}</span>` : ''}
@@ -500,14 +531,13 @@
     const typeChipsEl = document.getElementById('typeFilterChips');
     if (typeChipsEl) typeChipsEl.style.display = showFilters ? 'flex' : 'none';
 
-    const receiptDiningMap = new Map((d.receipts || []).map((r) => [r.id, isDiningReceipt(r)]));
+    const receiptTypeMap = new Map((d.receipts || []).map((r) => [r.id, getReceiptType(r)]));
 
     if (state.historySub === 'receipts') {
       const list = d.receipts.filter((r) => {
         if (pf !== 'ALL' && r.payer !== pf) return false;
-        const isDin = receiptDiningMap.get(r.id);
-        if (tf === 'dining' && !isDin) return false;
-        if (tf === 'grocery' && isDin) return false;
+        const rt = receiptTypeMap.get(r.id);
+        if (tf !== 'ALL' && rt !== tf) return false;
         if (!q) return true;
         return (r.id + ' ' + r.merchant + ' ' + r.summary + ' ' + r.note + ' ' + r.date).toLowerCase().includes(q);
       });
@@ -517,9 +547,8 @@
     } else if (state.historySub === 'items') {
       const list = d.items.filter((it) => {
         if (pf !== 'ALL' && it.payer !== pf) return false;
-        const isDin = Boolean(receiptDiningMap.get(it.receiptId));
-        if (tf === 'dining' && !isDin) return false;
-        if (tf === 'grocery' && isDin) return false;
+        const rt = receiptTypeMap.get(it.receiptId) || 'grocery';
+        if (tf !== 'ALL' && rt !== tf) return false;
         if (!q) return true;
         return (it.receiptId + ' ' + it.merchant + ' ' + it.name + ' ' + it.note + ' ' + it.date)
           .toLowerCase()
@@ -533,8 +562,8 @@
             <div style="min-width:0;flex:1;">
               <div class="receipt-merchant">${escapeHtml(it.name)}</div>
               <div class="receipt-meta">
-                <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${escapeHtml(it.payer)}</span>
-                ${receiptDiningMap.get(it.receiptId) ? '<span class="tag dining">🍽️ 餐廳</span>' : ''}
+                <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${pigNick(it.payer)}</span>
+                ${renderTypeBadge(receiptTypeMap.get(it.receiptId))}
                 <span>${escapeHtml(it.merchant)}</span>
                 <span>${escapeHtml(it.date)}${it.time ? ' ' + escapeHtml(it.time) : ''}</span>
                 ${it.discount < 0 ? `<span style="color:var(--green-text);font-weight:700;">折 ${fmtHKD(it.discount)}</span>` : ''}
@@ -573,12 +602,19 @@
   function openDetail(receiptId) {
     const r = (state.data?.receipts || []).find((x) => x.id === receiptId);
     if (!r) return;
-    const isDin = isDiningReceipt(r);
+    const rtype = getReceiptType(r);
     const displayNote = cleanDisplayNote(r.note);
     document.getElementById('detailTitle').textContent = `${r.id} · ${r.merchant}`;
 
+    const typeLabel =
+      rtype === 'utility'
+        ? '<span class="tag utility">⚡ 水電煤・屋企賬單</span>'
+        : rtype === 'dining'
+          ? '<span class="tag dining">🍽️ 餐廳 / 出街食飯</span>'
+          : '🛒 屋企買嘢 / 超市';
+
     let html = `
-      <div class="detail-kv"><span>消費類型</span><span>${isDin ? '<span class="tag dining">🍽️ 餐廳 / 出街食飯</span>' : '🛒 屋企買嘢 / 超市'}</span></div>
+      <div class="detail-kv"><span>消費類型</span><span>${typeLabel}</span></div>
       <div class="detail-kv"><span>日期時間</span><span>${escapeHtml(r.date)} ${escapeHtml(r.time)}</span></div>
       <div class="detail-kv"><span>付款人</span><span>${pigIcon(r.payer)} ${pigShortName(r.payer)}</span></div>
       <div class="detail-kv"><span>總金額 / 每人一半</span><span class="num">${fmtHKD(r.total)} / ${fmtHKD(r.half)}</span></div>
@@ -775,10 +811,19 @@
       if (d.note) document.getElementById('inNotes').value = d.note;
       if (d.total) document.getElementById('inTotal').value = Number(d.total).toFixed(2);
 
-      const detectedDining =
-        d.receiptType === 'dining' ||
-        isDiningReceipt({ merchant: d.merchant, note: d.note, items: d.items });
-      setReceiptType(detectedDining ? 'dining' : 'grocery');
+      const detectedType =
+        d.receiptType === 'utility' || isUtilityReceipt({ merchant: d.merchant, note: d.note, items: d.items })
+          ? 'utility'
+          : d.receiptType === 'dining' || isDiningReceipt({ merchant: d.merchant, note: d.note, items: d.items })
+            ? 'dining'
+            : 'grocery';
+      setReceiptType(detectedType);
+
+      // Privacy guard: utility bills contain home address & account number at top/bottom, so auto-uncheck saving image
+      if (detectedType === 'utility') {
+        const chk = document.getElementById('chkSaveReceipt');
+        if (chk) chk.checked = false;
+      }
 
       if (Array.isArray(d.items) && d.items.length > 0) {
         setEntryMode('items');
@@ -787,9 +832,11 @@
         recalcItemsSum(false);
       }
       showToast(
-        detectedDining
-          ? '✨ AI 讀單完成（已自動辨認為 🍽️ 餐廳食飯）！請核對後按確定入數'
-          : '✨ AI 讀單完成！請核對後按確定入數'
+        detectedType === 'utility'
+          ? '⚡ AI 已辨認為水電煤賬單（已自動隱藏住址／戶口並取消儲存原圖）！請核對後入數'
+          : detectedType === 'dining'
+            ? '✨ AI 讀單完成（已自動辨認為 🍽️ 餐廳食飯）！請核對後按確定入數'
+            : '✨ AI 讀單完成！請核對後按確定入數'
       );
     } catch (e) {
       if (e.message !== 'Unauthorized') showToast('AI 讀單連線失敗，請重試');
@@ -806,7 +853,7 @@
     wrap.className = 'item-card';
     wrap.innerHTML = `
       <div class="item-card-top">
-        <input type="text" class="input item-name" placeholder="貨品／菜式名稱（如：日本番薯 / 煲仔飯）" value="${escapeHtml(it.name)}" />
+        <input type="text" class="input item-name" placeholder="貨品／菜式／賬單項目（如：電費 / 煲仔飯）" value="${escapeHtml(it.name)}" />
         <button type="button" class="item-del" title="刪除">×</button>
       </div>
       <div class="item-nums">
@@ -885,14 +932,14 @@
   }
 
   function setReceiptType(rtype) {
-    state.receiptType = rtype === 'dining' ? 'dining' : 'grocery';
+    state.receiptType = rtype === 'dining' ? 'dining' : rtype === 'utility' ? 'utility' : 'grocery';
     document.querySelectorAll('#receiptTypeSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.rtype === state.receiptType));
   }
 
   async function submitExpense(forceDuplicate) {
     const merchant = document.getElementById('inMerchant').value.trim();
     const total = Number(document.getElementById('inTotal').value) || 0;
-    if (!merchant) return showToast('請填寫商戶／餐廳名稱');
+    if (!merchant) return showToast('請填寫商戶／餐廳／公用事業名稱');
     if (total <= 0) return showToast('請輸入有效嘅總金額');
 
     const photos = [];
@@ -906,7 +953,9 @@
 
     const items = state.entryMode === 'items' ? collectItems().filter((x) => x.name) : [];
     const rawNote = cleanDisplayNote(document.getElementById('inNotes').value.trim());
-    const finalNote = state.receiptType === 'dining' ? (rawNote ? `[餐廳用餐] ${rawNote}` : '[餐廳用餐]') : rawNote;
+    const typePrefix =
+      state.receiptType === 'utility' ? '[水電煤賬單]' : state.receiptType === 'dining' ? '[餐廳用餐]' : '';
+    const finalNote = typePrefix ? (rawNote ? `${typePrefix} ${rawNote}` : typePrefix) : rawNote;
 
     const payload = {
       merchant,
@@ -956,6 +1005,8 @@
     clearReceiptImage();
     clearItemPhoto();
     setReceiptType('grocery');
+    const chk = document.getElementById('chkSaveReceipt');
+    if (chk) chk.checked = true;
     document.getElementById('inMerchant').value = '';
     document.getElementById('inDate').value = todayLocal();
     document.getElementById('inTime').value = nowTimeLocal();
@@ -1239,9 +1290,10 @@
   // ---- Analytics & Charts Engine ----
   const CAT_DEFS = [
     { key: 'dining', label: '🍽️ 餐廳・出街食飯', short: '餐廳食飯', color: '#FF8A5B' },
+    { key: 'utility', label: '⚡ 水電煤・屋企賬單', short: '水電煤單', color: '#4EA8DE' },
     { key: 'fruit', label: '🍎 生果', short: '生果', color: '#FF7CA3' },
     { key: 'veg', label: '🥬 蔬菜・菇・根莖', short: '蔬菜', color: '#55B889' },
-    { key: 'meat', label: '🥩 肉類・海鮮・蛋', short: '肉蛋', color: '#5DA9E9' },
+    { key: 'meat', label: '🥩 肉類・海鮮・蛋', short: '肉蛋', color: '#E07A5F' },
     { key: 'drink', label: '🥛 飲品・奶類・零食', short: '飲品零食', color: '#F6BD60' },
     { key: 'other', label: '🧴 日用品・其他', short: '其他', color: '#9D91A6' },
   ];
@@ -1346,13 +1398,31 @@
       }
     }
 
-    // Build flat entries so every dollar of every receipt is accounted for
-    // Restaurant/dining receipts are classified whole-receipt as 'dining' so dishes don't pollute home veg/fruit stats
+    // Whole-receipt grouping for dining & utility bills so they stay cleanly separated from home groceries
     const entries = [];
     const diningReceipts = [];
+    const utilityReceipts = [];
     for (const r of filtered) {
-      const isDin = isDiningReceipt(r);
-      if (isDin) {
+      const rtype = getReceiptType(r);
+      if (rtype === 'utility') {
+        utilityReceipts.push(r);
+        entries.push({
+          receiptId: r.id,
+          date: r.date,
+          time: r.time || '',
+          merchant: r.merchant,
+          payer: r.payer,
+          name: r.merchant,
+          summary: cleanDisplayNote(r.note) || r.summary || '',
+          qty: 1,
+          amount: Number(r.total) || 0,
+          note: cleanDisplayNote(r.note),
+          cat: 'utility',
+          isWholeReceipt: true,
+        });
+        continue;
+      }
+      if (rtype === 'dining') {
         diningReceipts.push(r);
         entries.push({
           receiptId: r.id,
@@ -1366,7 +1436,7 @@
           amount: Number(r.total) || 0,
           note: cleanDisplayNote(r.note),
           cat: 'dining',
-          isMeal: true,
+          isWholeReceipt: true,
         });
         continue;
       }
@@ -1401,7 +1471,7 @@
       }
     }
 
-    return { filtered, entries, diningReceipts, startStr, endStr, spanDays };
+    return { filtered, entries, diningReceipts, utilityReceipts, startStr, endStr, spanDays };
   }
 
   function selectCat(catKey) {
@@ -1411,7 +1481,7 @@
 
   function renderStats() {
     if (!state.data) return;
-    const { filtered, entries, diningReceipts, startStr, endStr, spanDays } = getStatsData();
+    const { filtered, entries, diningReceipts, utilityReceipts, startStr, endStr, spanDays } = getStatsData();
     const total = Math.round(entries.reduce((s, e) => s + e.amount, 0) * 100) / 100;
 
     document.getElementById('statsRangeLabel').textContent = `${startStr} 至 ${endStr}（${spanDays} 日 · ${filtered.length} 張單）`;
@@ -1458,6 +1528,18 @@
     document.getElementById('diningRatesBar').innerHTML = `
       <span>🍴 平均每餐 ${fmtHKD(avgPerMeal)}（每人 ${fmtHKD(avgPerMeal / 2)}）</span>
       <span>📅 約每週 ${fmtHKD(weeklyDining)}</span>
+    `;
+
+    // Utility Bills Focus Card
+    const utilAmt = byCat.utility.amount;
+    const billCount = utilityReceipts.length;
+    const utilShare = total > 0 ? Math.round((utilAmt / total) * 1000) / 10 : 0;
+    document.getElementById('utilityShareBadge').textContent = `佔總開支 ${utilShare.toFixed(1)}%`;
+    document.getElementById('utilityTotalVal').textContent = fmtHKD(utilAmt);
+    document.getElementById('utilityHalfSub').textContent = `每人一半 ${fmtHKD(utilAmt / 2)} · 共 ${billCount} 張賬單`;
+    document.getElementById('utilityRatesBar').innerHTML = `
+      <span>💡 電費・水費・煤氣・寬頻・管理費</span>
+      <span>${billCount > 0 ? '撳入睇明細 →' : '未有呢期賬單'}</span>
     `;
 
     // Donut Chart
@@ -1508,7 +1590,7 @@
         .map((c) => {
           const pct = total > 0 ? ((c.amount / total) * 100).toFixed(1) : '0.0';
           const isSel = state.selectedCat === c.key;
-          const unitLbl = c.key === 'dining' ? '餐' : '項';
+          const unitLbl = c.key === 'dining' ? '餐' : c.key === 'utility' ? '張單' : '項';
           return `
             <div class="legend-row ${isSel ? 'active' : ''}" onclick="window.__app.selectCat('${c.key}')">
               <div class="legend-left">
@@ -1532,7 +1614,7 @@
     const drillEl = document.getElementById('catDrilldown');
     const selCatObj = state.selectedCat && byCat[state.selectedCat]?.items.length ? byCat[state.selectedCat] : null;
     if (selCatObj) {
-      const unitLbl = selCatObj.key === 'dining' ? '餐' : '項';
+      const unitLbl = selCatObj.key === 'dining' ? '餐' : selCatObj.key === 'utility' ? '張單' : '項';
       drillEl.classList.remove('hidden');
       drillEl.innerHTML = `
         <div class="cat-drill-head">
@@ -1545,16 +1627,16 @@
           <div class="receipt-item" style="padding:8px 2px;" onclick="window.__app.openDetail('${escapeHtml(it.receiptId)}')">
             <div style="min-width:0;flex:1;">
               <div class="receipt-merchant" style="font-size:13.5px;">${escapeHtml(it.name)}</div>
-              ${it.isMeal && it.summary ? `<div class="receipt-summary" style="font-size:12px;">${escapeHtml(it.summary)}</div>` : ''}
+              ${it.isWholeReceipt && it.summary ? `<div class="receipt-summary" style="font-size:12px;">${escapeHtml(it.summary)}</div>` : ''}
               <div class="receipt-meta" style="margin-top:3px;">
-                <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${escapeHtml(it.payer)}</span>
-                ${!it.isMeal ? `<span>${escapeHtml(it.merchant)}</span>` : ''}
+                <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${pigNick(it.payer)}</span>
+                ${!it.isWholeReceipt ? `<span>${escapeHtml(it.merchant)}</span>` : ''}
                 <span>${escapeHtml(it.date)}${it.time ? ' ' + escapeHtml(it.time) : ''}</span>
               </div>
             </div>
             <div class="receipt-right">
               <div class="receipt-total num" style="font-size:14px;">${fmtHKD(it.amount)}</div>
-              ${it.isMeal ? `<div class="receipt-half num">各 ${fmtHKD(it.amount / 2)}</div>` : ''}
+              ${it.isWholeReceipt ? `<div class="receipt-half num">各 ${fmtHKD(it.amount / 2)}</div>` : ''}
             </div>
           </div>`
           )
@@ -1617,6 +1699,13 @@
         [/太興/, '太興'],
         [/starbucks|星巴克/, 'Starbucks'],
         [/pacific\s*coffee/, 'Pacific Coffee'],
+        [/港燈|香港電燈|hk\s*electric|hkelectric|hongkong\s*electric/, '港燈 HK Electric'],
+        [/中電|中華電力|\bclp\b/, '中電 CLP'],
+        [/煤氣|towngas/, '中華煤氣 Towngas'],
+        [/水務署|水費/, '水務署'],
+        [/hkbn|香港寬頻/, '香港寬頻 HKBN'],
+        [/netvigator|網上行|pccw/, '網上行 Netvigator'],
+        [/管理費|物業管理/, '屋苑管理費'],
       ];
       for (const [re, canonical] of brandRules) {
         if (re.test(lc)) return canonical;
@@ -1627,30 +1716,33 @@
     const merchMap = new Map();
     for (const r of filtered) {
       const mKey = normalizeMerchantBrand(r.merchant);
-      const isDin = isDiningReceipt(r);
-      if (!merchMap.has(mKey)) merchMap.set(mKey, { name: mKey, total: 0, count: 0, isDining: isDin });
+      const rtype = getReceiptType(r);
+      if (!merchMap.has(mKey)) merchMap.set(mKey, { name: mKey, total: 0, count: 0, rtype });
       const obj = merchMap.get(mKey);
       obj.total = Math.round((obj.total + (Number(r.total) || 0)) * 100) / 100;
       obj.count += 1;
-      if (isDin) obj.isDining = true;
+      if (rtype !== 'grocery') obj.rtype = rtype;
     }
     const merchList = Array.from(merchMap.values()).sort((a, b) => b.total - a.total);
     document.getElementById('merchantCountLabel').textContent = `${merchList.length} 間`;
     const maxMerch = merchList.length ? merchList[0].total : 1;
     document.getElementById('merchantRankList').innerHTML = merchList.length
       ? merchList
-          .map(
-            (m) => `
+          .map((m) => {
+            const prefix = m.rtype === 'utility' ? '⚡ ' : m.rtype === 'dining' ? '🍽️ ' : '';
+            const unit = m.rtype === 'dining' ? '餐' : '單';
+            const barCls = m.rtype === 'utility' ? 'utility' : m.rtype === 'dining' ? 'dining' : '';
+            return `
           <div class="merchant-row">
             <div class="merchant-top">
-              <span class="merchant-name">${m.isDining ? '🍽️ ' : ''}${escapeHtml(m.name)} <span style="font-size:11px;color:var(--text-muted);font-weight:600;">(${m.count}${m.isDining ? '餐' : '單'})</span></span>
+              <span class="merchant-name">${prefix}${escapeHtml(m.name)} <span style="font-size:11px;color:var(--text-muted);font-weight:600;">(${m.count}${unit})</span></span>
               <span class="num">${fmtHKD(m.total)}</span>
             </div>
             <div class="merchant-bar-track">
-              <div class="merchant-bar-fill ${m.isDining ? 'dining' : ''}" style="width:${Math.max(6, Math.round((m.total / maxMerch) * 100))}%"></div>
+              <div class="merchant-bar-fill ${barCls}" style="width:${Math.max(6, Math.round((m.total / maxMerch) * 100))}%"></div>
             </div>
-          </div>`
-          )
+          </div>`;
+          })
           .join('')
       : '<div class="empty-state" style="padding:12px;">暫無商戶紀錄</div>';
   }
@@ -1663,8 +1755,9 @@
       sourceEntries.push(...periodEntries);
     } else {
       for (const r of allReceipts) {
-        if (isDiningReceipt(r)) {
-          sourceEntries.push({ date: r.date, amount: Number(r.total) || 0, cat: 'dining' });
+        const rtype = getReceiptType(r);
+        if (rtype === 'utility' || rtype === 'dining') {
+          sourceEntries.push({ date: r.date, amount: Number(r.total) || 0, cat: rtype });
         } else if (Array.isArray(r.items) && r.items.length) {
           for (const it of r.items) {
             sourceEntries.push({ date: r.date, amount: Number(it.finalPrice) || 0, cat: classifyItem(it.name, it.note) });
@@ -1675,9 +1768,10 @@
       }
     }
 
-    const mkBucket = (key, label) => ({ key, label, dining: 0, fruit: 0, veg: 0, other: 0 });
+    const mkBucket = (key, label) => ({ key, label, dining: 0, utility: 0, fruit: 0, veg: 0, other: 0 });
     const addEntry = (b, e) => {
       if (e.cat === 'dining') b.dining += e.amount;
+      else if (e.cat === 'utility') b.utility += e.amount;
       else if (e.cat === 'fruit') b.fruit += e.amount;
       else if (e.cat === 'veg') b.veg += e.amount;
       else b.other += e.amount;
@@ -1724,11 +1818,12 @@
       return;
     }
 
-    const maxVal = Math.max(1, ...list.map((b) => b.dining + b.fruit + b.veg + b.other));
+    const maxVal = Math.max(1, ...list.map((b) => b.dining + b.utility + b.fruit + b.veg + b.other));
     chartEl.innerHTML = list
       .map((b) => {
-        const sum = Math.round((b.dining + b.fruit + b.veg + b.other) * 100) / 100;
+        const sum = Math.round((b.dining + b.utility + b.fruit + b.veg + b.other) * 100) / 100;
         const dH = b.dining > 0 ? Math.max(4, Math.round((b.dining / maxVal) * 100)) : 0;
+        const uH = b.utility > 0 ? Math.max(4, Math.round((b.utility / maxVal) * 100)) : 0;
         const fH = b.fruit > 0 ? Math.max(4, Math.round((b.fruit / maxVal) * 100)) : 0;
         const vH = b.veg > 0 ? Math.max(4, Math.round((b.veg / maxVal) * 100)) : 0;
         const oH = b.other > 0 ? Math.max(4, Math.round((b.other / maxVal) * 100)) : 0;
@@ -1737,7 +1832,8 @@
           <div class="trend-col">
             <div class="trend-val num ${sum <= 0 ? 'zero' : ''}">${valText}</div>
             <div class="trend-track">
-              ${dH ? `<div class="trend-seg" style="height:${dH}%;background:#FF8A5B;" title="餐廳食飯 ${fmtHKD(b.dining)}"></div>` : ''}
+              ${dH ? `<div class="trend-seg" style="height:${dH}%;background:#FF8A5B;" title="餐廳 ${fmtHKD(b.dining)}"></div>` : ''}
+              ${uH ? `<div class="trend-seg" style="height:${uH}%;background:#4EA8DE;" title="水電煤 ${fmtHKD(b.utility)}"></div>` : ''}
               ${fH ? `<div class="trend-seg" style="height:${fH}%;background:#FF7CA3;" title="生果 ${fmtHKD(b.fruit)}"></div>` : ''}
               ${vH ? `<div class="trend-seg" style="height:${vH}%;background:#55B889;" title="蔬菜 ${fmtHKD(b.veg)}"></div>` : ''}
               ${oH ? `<div class="trend-seg" style="height:${oH}%;background:#F6BD60;" title="其他 ${fmtHKD(b.other)}"></div>` : ''}
@@ -1772,6 +1868,7 @@
   document.getElementById('pillFruit').addEventListener('click', () => selectCat('fruit'));
   document.getElementById('pillVeg').addEventListener('click', () => selectCat('veg'));
   document.getElementById('diningHeroCard').addEventListener('click', () => selectCat('dining'));
+  document.getElementById('utilityHeroCard').addEventListener('click', () => selectCat('utility'));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
