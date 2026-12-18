@@ -2,7 +2,9 @@
   'use strict';
 
   const STORAGE_KEY = 'home_expenses_app_pass_v1';
+  const STORAGE_USER_KEY = 'home_expenses_app_user_v1';
   const state = {
+    user: 'Anson',
     password: '',
     data: null,
     payer: 'Anson',
@@ -20,6 +22,8 @@
     selectedCat: '',
     receiptType: 'grocery',
     typeFilter: 'ALL',
+    notifiedPendingIds: new Set(),
+    pollTimer: null,
   };
 
   function fmtHKD(n) {
@@ -61,7 +65,26 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2900);
+  }
+
+  function selectLoginUser(user) {
+    state.user = user === 'Samantha' ? 'Samantha' : 'Anson';
+    document.querySelectorAll('#loginUserPicker .login-pick-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.user === state.user);
+    });
+    const btn = document.getElementById('btnUnlock');
+    if (btn && !btn.disabled) {
+      btn.textContent = state.user === 'Samantha' ? '以粉紅齋豬身份登入 ✨' : '以黑屁豬身份登入 ✨';
+    }
+  }
+
+  function setDefaultPayerForUser(user) {
+    const target = user === 'Samantha' ? 'Samantha' : 'Anson';
+    state.payer = target;
+    document.querySelectorAll('#payerSegment .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.payer === target);
+    });
   }
 
   async function apiFetch(path, opts = {}) {
@@ -70,6 +93,7 @@
       headers: {
         'Content-Type': 'application/json',
         'x-app-password': state.password,
+        'x-app-user': state.user,
         ...(opts.headers || {}),
       },
     });
@@ -81,7 +105,24 @@
     return { status: res.status, data };
   }
 
+  function stopPolling() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    state.pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && state.password) {
+        loadLedger(false, true).catch(() => {});
+      }
+    }, 20000);
+  }
+
   function lockApp(errMsg) {
+    stopPolling();
     state.password = '';
     state.data = null;
     try {
@@ -90,25 +131,38 @@
     document.getElementById('appShell').classList.add('hidden');
     document.getElementById('lockScreen').classList.remove('hidden');
     document.getElementById('lockErr').textContent = errMsg || '';
+    selectLoginUser(state.user);
   }
 
   function unlockScreen() {
     document.getElementById('lockScreen').classList.add('hidden');
     document.getElementById('appShell').classList.remove('hidden');
+    const pill = document.getElementById('topbarUserPill');
+    if (pill) {
+      pill.innerHTML = `${pigIcon(state.user, 'pig-sm')} ${state.user === 'Samantha' ? '粉紅齋豬' : '黑屁豬'}`;
+    }
   }
 
-  async function loadLedger(notify) {
-    document.getElementById('syncStatus').textContent = '同步中...';
+  async function loadLedger(notify, silent) {
+    if (!silent) document.getElementById('syncStatus').textContent = '同步中...';
     const { data } = await apiFetch('/api/ledger', { method: 'GET' });
     if (!data.ok) {
-      showToast(data.message || '讀取失敗');
+      if (!silent) showToast(data.message || '讀取失敗');
       return false;
     }
+    const wasLoggedOut = !state.data;
     state.data = data;
+    if (data.auth?.user) state.user = data.auth.user;
     try {
       localStorage.setItem(STORAGE_KEY, state.password);
+      localStorage.setItem(STORAGE_USER_KEY, state.user);
     } catch {}
     unlockScreen();
+    if (wasLoggedOut) {
+      setDefaultPayerForUser(state.user);
+      setTransferDir(state.user, state.user === 'Anson' ? 'Samantha' : 'Anson');
+      startPolling();
+    }
     renderAll();
     if (notify) showToast('已同步最新帳本');
     return true;
@@ -144,10 +198,136 @@
     return `<svg class="pig-svg ${sizeClass}"><use href="${pigId(name)}"/></svg>`;
   }
 
-  function pigShortName(name) {
-    if (name === 'Anson') return '黑豬 Anson';
-    if (name === 'Samantha') return '齋豬 Samantha';
+  function pigNick(name) {
+    if (name === 'Anson') return '黑屁豬';
+    if (name === 'Samantha') return '粉紅齋豬';
     return escapeHtml(name);
+  }
+
+  function pigShortName(name) {
+    if (name === 'Anson') return '黑屁豬 Anson';
+    if (name === 'Samantha') return '粉紅齋豬 Samantha';
+    return escapeHtml(name);
+  }
+
+  function buildWhatsAppNotifyUrl(t) {
+    const appUrl = window.location.origin;
+    const text = `🐷 ${pigNick(t.from)}啱啱上載咗過數平數紀錄（${fmtHKD(t.amount)} · ${t.note || 'PayMe 平數'}），請撳入「豬豬記帳本」確認收款先會完成平數：${appUrl}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }
+
+  function renderPendingAlerts() {
+    const d = state.data;
+    if (!d) return;
+    const pending = Array.isArray(d.pendingTransfers)
+      ? d.pendingTransfers
+      : (d.transfers || []).filter((t) => t.status === 'pending');
+
+    const forMe = pending.filter((t) => t.to === state.user);
+    const byMe = pending.filter((t) => t.from === state.user);
+
+    // Update Bell & Bottom Nav badges
+    const bellBadge = document.getElementById('bellBadge');
+    const navBadge = document.getElementById('navSettleBadge');
+    if (bellBadge) {
+      bellBadge.textContent = String(forMe.length);
+      bellBadge.classList.toggle('hidden', forMe.length === 0);
+    }
+    if (navBadge) {
+      navBadge.textContent = String(forMe.length);
+      navBadge.classList.toggle('hidden', forMe.length === 0);
+    }
+
+    // Trigger Browser Notification for newly detected pending transfers addressed to current user
+    if ('Notification' in window && Notification.permission === 'granted') {
+      for (const t of forMe) {
+        if (!state.notifiedPendingIds.has(t.id)) {
+          state.notifiedPendingIds.add(t.id);
+          try {
+            new Notification(`🐷 待你確認平數 · ${fmtHKD(t.amount)}`, {
+              body: `${pigShortName(t.from)} 上載咗過數紀錄（${t.note || 'PayMe 平數'}），請入 App 確認收款完成平數！`,
+              icon: '/icon.svg',
+            });
+          } catch {}
+        }
+      }
+    }
+
+    let html = '';
+    if (forMe.length) {
+      html += `
+        <section class="pending-card">
+          <div class="pending-head">
+            <span>🔔 有新入數紙待你確認平數！（${forMe.length} 筆）</span>
+            <span>收款確認</span>
+          </div>
+          ${forMe
+            .map(
+              (t) => `
+            <div class="pending-item-box">
+              <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:13.5px;">
+                ${pigIcon(t.from)} <span>${pigShortName(t.from)}</span>
+                <span style="color:var(--pink-deep);">→</span>
+                ${pigIcon(t.to)} <span>你</span>
+              </div>
+              <div class="pending-amt num">${fmtHKD(t.amount)}</div>
+              <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(t.date)} · ${escapeHtml(t.note || 'PayMe 平數')}（確認後先會計入平數）</div>
+              <div class="pending-actions">
+                <button type="button" class="btn-confirm" onclick="window.__app.confirmTransfer(${t.id})">✅ 確認收到，完成平數</button>
+                ${
+                  t.proofUrl
+                    ? `<button type="button" class="btn-proof" onclick="window.__app.openLightbox('${escapeHtml(t.proofUrl)}', '${escapeHtml(pigShortName(t.from) + ' 入數紙 · ' + fmtHKD(t.amount))}')">🖼️ 睇入數紙</button>`
+                    : ''
+                }
+                <button type="button" class="btn-reject" onclick="window.__app.deleteTransfer(${t.id}, true)">❌ 退回</button>
+              </div>
+            </div>`
+            )
+            .join('')}
+        </section>
+      `;
+    }
+
+    if (byMe.length) {
+      html += `
+        <section class="pending-card waiting">
+          <div class="pending-head">
+            <span>⏳ 等待對方確認收款（${byMe.length} 筆）</span>
+            <span>未計入結餘</span>
+          </div>
+          ${byMe
+            .map(
+              (t) => `
+            <div class="pending-item-box">
+              <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:13.5px;">
+                ${pigIcon(t.from)} <span>你</span>
+                <span style="color:var(--pink-deep);">→</span>
+                ${pigIcon(t.to)} <span>${pigShortName(t.to)}</span>
+              </div>
+              <div class="pending-amt num">${fmtHKD(t.amount)}</div>
+              <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(t.date)} · ${escapeHtml(t.note || 'PayMe 平數')} · 需由 ${pigNick(t.to)} 登入確認先完成平數</div>
+              <div class="pending-actions">
+                <a class="btn-whatsapp" href="${buildWhatsAppNotifyUrl(t)}" target="_blank" rel="noopener">📲 WhatsApp 通知 ${pigNick(t.to)} 確認</a>
+                ${
+                  t.proofUrl
+                    ? `<button type="button" class="btn-proof" onclick="window.__app.openLightbox('${escapeHtml(t.proofUrl)}', '${escapeHtml('你嘅入數紙 · ' + fmtHKD(t.amount))}')">🖼️ 睇入數紙</button>`
+                    : ''
+                }
+                <button type="button" class="btn-reject" onclick="window.__app.deleteTransfer(${t.id}, false)">撤回</button>
+              </div>
+            </div>`
+            )
+            .join('')}
+        </section>
+      `;
+    }
+
+    ['homePendingBanner', 'settlePendingBanner'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = html;
+      el.classList.toggle('hidden', !html);
+    });
   }
 
   function cleanDisplayNote(note) {
@@ -189,7 +369,7 @@
           <div class="receipt-merchant">${escapeHtml(r.merchant)}</div>
           <div class="receipt-summary">${escapeHtml(r.summary || '（無項目摘要）')}</div>
           <div class="receipt-meta">
-            <span class="tag ${isSam ? 'samantha' : ''}">${pigIcon(r.payer)} ${escapeHtml(r.payer)} 俾</span>
+            <span class="tag ${isSam ? 'samantha' : ''}">${pigIcon(r.payer)} ${pigNick(r.payer)} 俾</span>
             ${isDin ? '<span class="tag dining">🍽️ 餐廳</span>' : ''}
             <span>${escapeHtml(r.id)}</span>
             <span>${escapeHtml(r.date)}${r.time ? ' ' + escapeHtml(r.time) : ''}</span>
@@ -205,24 +385,37 @@
   }
 
   function renderTransferRow(t, allowDelete) {
+    const isPending = t.status === 'pending';
+    const canConfirm = isPending && t.to === state.user;
     return `
       <div class="receipt-item" style="cursor:default;align-items:center;">
-        <div style="flex:1;">
+        <div style="flex:1;min-width:0;">
           <div class="receipt-merchant" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            ${pigIcon(t.from)} <span>${escapeHtml(t.from)}</span>
+            ${pigIcon(t.from)} <span>${pigNick(t.from)}</span>
             <span style="color:var(--pink-deep);">→</span>
-            ${pigIcon(t.to)} <span>${escapeHtml(t.to)}</span>
+            ${pigIcon(t.to)} <span>${pigNick(t.to)}</span>
+            <span class="status-pill ${isPending ? 'pending' : 'confirmed'}">${isPending ? '⏳ 待確認' : '✅ 已確認'}</span>
           </div>
           <div class="receipt-meta">
             <span>${escapeHtml(t.date)}</span>
             <span>${escapeHtml(t.note || '平數轉帳')}</span>
+            ${
+              t.proofUrl
+                ? `<button type="button" class="tag photo" style="border:none;cursor:pointer;" onclick="window.__app.openLightbox('${escapeHtml(t.proofUrl)}', '${escapeHtml(pigNick(t.from) + '→' + pigNick(t.to) + ' 入數紙 · ' + fmtHKD(t.amount))}')">🖼️ 睇入數紙</button>`
+                : ''
+            }
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div class="receipt-total num" style="color:var(--green-text);">${fmtHKD(t.amount)}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <div class="receipt-total num" style="color:${isPending ? 'var(--amber-text)' : 'var(--green-text)'};">${fmtHKD(t.amount)}</div>
+          ${
+            canConfirm
+              ? `<button type="button" class="btn-confirm" style="min-width:auto;padding:6px 9px;font-size:12px;" onclick="window.__app.confirmTransfer(${t.id})">確認</button>`
+              : ''
+          }
           ${
             allowDelete
-              ? `<button type="button" class="item-del" title="刪除" onclick="window.__app.deleteTransfer(${t.id})">×</button>`
+              ? `<button type="button" class="item-del" title="刪除" onclick="window.__app.deleteTransfer(${t.id}, ${isPending && t.to === state.user})">×</button>`
               : ''
           }
         </div>
@@ -239,6 +432,8 @@
 
     document.getElementById('syncStatus').textContent = '即時同步 · ' + (d.meta?.syncedAt || '');
     document.getElementById('aiStatusTag').textContent = d.meta?.aiEnabled ? '✨ AI 讀單就緒' : '手動模式';
+
+    renderPendingAlerts();
 
     const isSettled = s.settlementStatus !== 'pending';
     document.getElementById('heroCard').classList.toggle('settled', isSettled);
@@ -276,7 +471,7 @@
     const aPct = paidSum > 0 ? Math.round((anson.paid / paidSum) * 100) : 50;
     document.getElementById('barAnson').style.width = aPct + '%';
     document.getElementById('barSamantha').style.width = 100 - aPct + '%';
-    document.getElementById('splitPctText').textContent = `黑豬 ${aPct}% · 齋豬 ${100 - aPct}%`;
+    document.getElementById('splitPctText').textContent = `黑屁豬 ${aPct}% · 粉紅齋豬 ${100 - aPct}%`;
 
     document.getElementById('ansonPaidMeta').textContent = '已墊支 ' + fmtHKD(anson.paid);
     document.getElementById('samanthaPaidMeta').textContent = '已墊支 ' + fmtHKD(samantha.paid);
@@ -453,13 +648,16 @@
     showToast(data.message || `已刪除 ${id}`);
   }
 
-  async function deleteTransfer(id) {
-    if (!confirm('確定要刪除呢筆平數轉帳紀錄嗎？')) return;
+  async function deleteTransfer(id, isReject) {
+    const msg = isReject
+      ? '確定未收到／要退回呢筆待確認平數紀錄嗎？'
+      : '確定要撤回／刪除呢筆平數轉帳紀錄嗎？';
+    if (!confirm(msg)) return;
     const { data } = await apiFetch(`/api/transfer?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (!data.ok) return showToast(data.message || '刪除失敗');
+    if (!data.ok) return showToast(data.message || '操作失敗');
     state.data = data;
     renderAll();
-    showToast(data.message || '已刪除轉帳紀錄');
+    showToast(isReject ? '已退回該筆待確認平數紀錄' : data.message || '已刪除轉帳紀錄');
   }
 
   // ---- Client-side Image Compression & Privacy Crop ----
@@ -770,12 +968,23 @@
     recalcItemsSum(false);
   }
 
+  function updateTransferBtnText() {
+    const btn = document.getElementById('btnSubmitTransfer');
+    if (!btn || btn.disabled) return;
+    if (state.transferTo === state.user) {
+      btn.textContent = '確認收到並完成平數 ✅';
+    } else {
+      btn.textContent = `上載入數紙，通知${pigNick(state.transferTo)}確認 🔔`;
+    }
+  }
+
   function setTransferDir(from, to) {
     state.transferFrom = from;
     state.transferTo = to;
     document.querySelectorAll('#transferDirSeg .seg-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.from === from);
     });
+    updateTransferBtnText();
   }
 
   function fillSuggestedTransfer() {
@@ -787,13 +996,32 @@
     showToast('已填入建議平數金額');
   }
 
+  async function confirmTransfer(id) {
+    if (!confirm('確認已經收到呢筆過數，正式完成平數嗎？')) return;
+    try {
+      const { data } = await apiFetch('/api/transfer', {
+        method: 'PATCH',
+        body: JSON.stringify({ id }),
+      });
+      if (!data.ok) return showToast(data.message || '確認失敗');
+      state.data = data;
+      renderAll();
+      showToast(data.message || '✅ 已確認收款，平數完成！');
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast('確認失敗，請重試');
+    }
+  }
+
   async function submitTransfer() {
     const amount = Number(document.getElementById('xferAmount').value) || 0;
     if (amount <= 0) return showToast('請輸入有效金額');
     const btn = document.getElementById('btnSubmitTransfer');
     btn.disabled = true;
-    btn.textContent = '儲存中...';
+    btn.textContent = '上載並通知中...';
     try {
+      const attachProof = Boolean(
+        state.transferProofDataUrl && document.getElementById('chkSaveTransferProof')?.checked
+      );
       const { data } = await apiFetch('/api/transfer', {
         method: 'POST',
         body: JSON.stringify({
@@ -802,6 +1030,7 @@
           to: state.transferTo,
           amount,
           note: document.getElementById('xferNote').value.trim(),
+          proofDataUrl: attachProof ? state.transferProofDataUrl : '',
         }),
       });
       if (!data.ok) return showToast(data.message || '記錄失敗');
@@ -809,13 +1038,13 @@
       document.getElementById('xferAmount').value = '';
       clearTransferProof();
       renderAll();
-      showToast(data.message || '已記錄平數！');
+      showToast(data.message || '已上載入數紙，等對方確認！');
       switchTab('home');
     } catch (e) {
       if (e.message !== 'Unauthorized') showToast('記錄失敗，請重試');
     } finally {
       btn.disabled = false;
-      btn.textContent = '記錄轉帳平數 💸';
+      updateTransferBtnText();
     }
   }
 
@@ -843,17 +1072,17 @@
   }
 
   async function analyzeTransferAI() {
-    if (!state.transferProofDataUrl) return showToast('請先揀選過數截圖');
+    if (!state.transferProofDataUrl) return showToast('請先揀選入數紙截圖');
     const btn = document.getElementById('btnAnalyzeTransfer');
     btn.disabled = true;
-    btn.textContent = '✨ AI 識別過數截圖中...';
+    btn.textContent = '✨ AI 識別入數紙中...';
     try {
       const { data } = await apiFetch('/api/analyze-transfer', {
         method: 'POST',
         body: JSON.stringify({ dataUrl: state.transferProofDataUrl }),
       });
       if (!data.ok) {
-        showToast(data.message || 'AI 識別過數截圖失敗');
+        showToast(data.message || 'AI 識別入數紙失敗');
         return;
       }
       const d = data.data || {};
@@ -866,7 +1095,7 @@
           c.classList.toggle('active', c.dataset.val === d.note);
         });
       }
-      showToast('✨ AI 識別完成！請核對方向同金額，再撳「記錄轉帳平數」');
+      showToast('✨ AI 識別完成！核對後撳下方掣上載通知對方確認');
     } catch (e) {
       if (e.message !== 'Unauthorized') showToast('AI 識別連線失敗，請重試');
     } finally {
@@ -876,6 +1105,10 @@
   }
 
   // ---- Events ----
+  document.querySelectorAll('#loginUserPicker .login-pick-btn').forEach((btn) => {
+    btn.addEventListener('click', () => selectLoginUser(btn.dataset.user));
+  });
+
   document.getElementById('btnTogglePass').addEventListener('click', () => {
     const inp = document.getElementById('passInput');
     inp.type = inp.type === 'password' ? 'text' : 'password';
@@ -896,7 +1129,25 @@
       // handled by apiFetch
     } finally {
       btn.disabled = false;
-      btn.textContent = '解鎖入去睇數 ✨';
+      selectLoginUser(state.user);
+    }
+  });
+
+  document.getElementById('btnNotifyBell').addEventListener('click', async () => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') showToast('🔔 已開啟瀏覽器即時通知！');
+      } catch {}
+    }
+    const forMe = (state.data?.pendingTransfers || []).filter((t) => t.to === state.user);
+    if (forMe.length) {
+      switchTab('home');
+      showToast(`🔔 有 ${forMe.length} 筆過數等你確認收款！`);
+    } else {
+      await loadLedger(false);
+      const after = (state.data?.pendingTransfers || []).filter((t) => t.to === state.user);
+      showToast(after.length ? `🔔 有 ${after.length} 筆過數等你確認收款！` : '目前冇待你確認嘅平數通知 👍');
     }
   });
 
@@ -904,7 +1155,7 @@
   document.getElementById('btnLock').addEventListener('click', () => {
     document.getElementById('passInput').value = '';
     lockApp('');
-    showToast('已鎖定');
+    showToast('已登出，可切換黑屁豬 / 粉紅齋豬登入');
   });
 
   document.getElementById('btnQuickSettle').addEventListener('click', () => {
@@ -1529,7 +1780,17 @@
     }
   });
 
-  window.__app = { switchTab, openDetail, closeDetail, openLightbox, closeLightbox, deleteReceipt, deleteTransfer, selectCat };
+  window.__app = {
+    switchTab,
+    openDetail,
+    closeDetail,
+    openLightbox,
+    closeLightbox,
+    deleteReceipt,
+    deleteTransfer,
+    confirmTransfer,
+    selectCat,
+  };
 
   // Init
   document.getElementById('inDate').value = todayLocal();
@@ -1538,9 +1799,12 @@
   addItemRow();
 
   let savedPass = '';
+  let savedUser = 'Anson';
   try {
     savedPass = localStorage.getItem(STORAGE_KEY) || '';
+    savedUser = localStorage.getItem(STORAGE_USER_KEY) || 'Anson';
   } catch {}
+  selectLoginUser(savedUser);
   if (savedPass) {
     state.password = savedPass;
     loadLedger(false).catch(() => {});

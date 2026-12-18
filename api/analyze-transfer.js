@@ -9,7 +9,7 @@ import {
 function buildTransferPrompt() {
   const today = todayHK();
   return [
-    '你係香港 PayMe / FPS 轉數快 / 銀行轉帳截圖識別專家。呢個帳本只有兩位成員：Anson（黑豬）同 Samantha（齋豬）。',
+    '你係香港 PayMe / FPS 轉數快 / 銀行轉帳截圖識別專家。呢個帳本只有兩位成員：Anson（黑屁豬）同 Samantha（粉紅齋豬）。',
     '請解析呢張過數／轉帳截圖，只輸出純 JSON（唔好加 markdown code block 或額外文字）。',
     '判斷規則：',
     '1. 轉帳方向（from / to 只能係 "Anson" 或 "Samantha"，且不可相同）：',

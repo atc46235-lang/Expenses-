@@ -4,39 +4,139 @@ export const ALLOWED_MEMBERS = new Set(['Anson', 'Samantha']);
 const ALLOWED_PAYMENT_METHODS = new Set(['現金', '八達通', 'PayMe', 'FPS', '轉數快', 'AlipayHK', 'WeChat Pay']);
 
 export function getAppPassword() {
-  return String(process.env.APP_PASSWORD || '').trim();
+  return String(process.env.APP_PASSWORD || process.env.ANSON_PASSWORD || '').trim();
 }
 
-export function verifyPassphrase(candidate) {
-  const expected = getAppPassword();
-  const actual = String(candidate || '').trim();
-  if (!expected || !actual) return false;
-  const a = Buffer.from(actual, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  if (a.length !== b.length) return false;
+export function getUserPassword(user) {
+  if (user === 'Samantha') {
+    return String(process.env.SAMANTHA_PASSWORD || process.env.APP_PASSWORD || '').trim();
+  }
+  return String(process.env.ANSON_PASSWORD || process.env.APP_PASSWORD || '').trim();
+}
+
+export function getMemberNick(name) {
+  if (name === 'Anson') return '黑屁豬 Anson';
+  if (name === 'Samantha') return '粉紅齋豬 Samantha';
+  return String(name || '');
+}
+
+function timingSafeEqualStr(actual, expected) {
+  const a = Buffer.from(String(actual || '').trim(), 'utf8');
+  const b = Buffer.from(String(expected || '').trim(), 'utf8');
+  if (!a.length || !b.length || a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+export function verifyPassphrase(candidate, user) {
+  const actual = String(candidate || '').trim();
+  if (!actual) return false;
+  if (user && ALLOWED_MEMBERS.has(user)) {
+    const expected = getUserPassword(user);
+    return timingSafeEqualStr(actual, expected);
+  }
+  const candidates = [
+    getAppPassword(),
+    String(process.env.ANSON_PASSWORD || '').trim(),
+    String(process.env.SAMANTHA_PASSWORD || '').trim(),
+  ].filter(Boolean);
+  return candidates.some((exp) => timingSafeEqualStr(actual, exp));
 }
 
 export function requireAuth(req, res) {
   const headerPass = req.headers['x-app-password'];
-  if (!getAppPassword()) {
+  const rawUser = String(req.headers['x-app-user'] || '').trim();
+  const user = ALLOWED_MEMBERS.has(rawUser) ? rawUser : 'Anson';
+
+  if (!getUserPassword(user)) {
     res.status(500).json({ ok: false, message: '伺服器未設定 APP_PASSWORD 環境變數' });
     return false;
   }
-  if (!verifyPassphrase(headerPass)) {
+  if (!verifyPassphrase(headerPass, user)) {
     res.status(401).json({ ok: false, message: '密碼唔啱或未解鎖' });
     return false;
   }
-  return true;
+  return user;
+}
+
+export function parseTransferMeta(rawNote) {
+  let s = String(rawNote || '').trim();
+  let status = 'confirmed';
+  let proofPath = '';
+
+  if (/\[PENDING\]/i.test(s)) {
+    status = 'pending';
+    s = s.replace(/\[PENDING\]\s*/gi, '');
+  }
+  const pm = s.match(/\[PROOF:([^\]]+)\]/i);
+  if (pm) {
+    proofPath = pm[1].trim();
+    s = s.replace(/\[PROOF:[^\]]+\]\s*/gi, '');
+  }
+  s = s.replace(/\[CONFIRMED\]\s*/gi, '').trim();
+  return { status, proofPath, cleanNote: sanitizeNote(s) || 'PayMe 平數' };
+}
+
+export function buildTransferNote({ status, proofPath, cleanNote }) {
+  const parts = [];
+  if (status === 'pending') parts.push('[PENDING]');
+  if (proofPath) parts.push(`[PROOF:${proofPath}]`);
+  const safeText = sanitizeNote(cleanNote) || 'PayMe 平數';
+  parts.push(safeText);
+  return parts.join(' ');
+}
+
+export async function sendPushNotification({ toUser, title, body, clickUrl }) {
+  const targetUrl = clickUrl || 'https://expenses-inky-tau.vercel.app';
+  const ntfyTopic = String(
+    toUser === 'Samantha' ? process.env.NTFY_TOPIC_SAMANTHA || '' : process.env.NTFY_TOPIC_ANSON || ''
+  ).trim();
+
+  if (ntfyTopic) {
+    try {
+      await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
+        method: 'POST',
+        headers: {
+          Title: title,
+          Priority: 'high',
+          Tags: 'pig,money_with_wings',
+          Click: targetUrl,
+          'Content-Type': 'text/plain; charset=utf-8',
+        },
+        body,
+      });
+    } catch {
+      // Non-blocking notification
+    }
+  }
+
+  const tgToken = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const tgChat = String(
+    toUser === 'Samantha' ? process.env.TELEGRAM_CHAT_SAMANTHA || '' : process.env.TELEGRAM_CHAT_ANSON || ''
+  ).trim();
+  if (tgToken && tgChat) {
+    try {
+      await fetch(`https://api.telegram.org/bot${encodeURIComponent(tgToken)}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: tgChat,
+          text: `${title}\n${body}\n${targetUrl}`,
+        }),
+      });
+    } catch {
+      // Non-blocking notification
+    }
+  }
 }
 
 export function createPhotoToken(storagePath) {
-  const secret = getAppPassword();
+  const secret = getAppPassword() || String(process.env.SAMANTHA_PASSWORD || '').trim();
   return crypto.createHmac('sha256', secret).update(`photo:${storagePath}`).digest('base64url').slice(0, 32);
 }
 
 export function verifyPhotoToken(storagePath, token) {
-  if (!storagePath || !token || !getAppPassword()) return false;
+  const secret = getAppPassword() || String(process.env.SAMANTHA_PASSWORD || '').trim();
+  if (!storagePath || !token || !secret) return false;
   const expected = createPhotoToken(storagePath);
   const a = Buffer.from(String(token), 'utf8');
   const b = Buffer.from(expected, 'utf8');
@@ -147,7 +247,7 @@ export async function readJsonBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
-export async function computeLedger() {
+export async function computeLedger(currentUser = 'Anson') {
   const [rawReceipts, rawItems, rawTransfers] = await Promise.all([
     sbRequest('/rest/v1/receipts?select=*&order=date.desc,time.desc,id.desc'),
     sbRequest('/rest/v1/receipt_items?select=*&order=sort_order.asc,id.asc'),
@@ -234,20 +334,31 @@ export async function computeLedger() {
     }
   }
 
-  const transfers = (rawTransfers || []).map((t) => ({
-    id: t.id,
-    date: t.date,
-    from: t.from_member,
-    to: t.to_member,
-    amount: round2(t.amount),
-    note: sanitizeNote(t.note),
-  }));
+  const transfers = (rawTransfers || []).map((t) => {
+    const meta = parseTransferMeta(t.note);
+    return {
+      id: t.id,
+      date: t.date,
+      from: t.from_member,
+      to: t.to_member,
+      amount: round2(t.amount),
+      note: meta.cleanNote,
+      status: meta.status,
+      proofPath: meta.proofPath,
+      proofUrl: meta.proofPath
+        ? `/api/photo?path=${encodeURIComponent(meta.proofPath)}&token=${encodeURIComponent(createPhotoToken(meta.proofPath))}`
+        : '',
+    };
+  });
 
   transfers.sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'pending' ? -1 : 1;
     const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
     if (dCmp !== 0) return dCmp;
     return (Number(b.id) || 0) - (Number(a.id) || 0);
   });
+
+  const pendingTransfers = transfers.filter((t) => t.status === 'pending');
 
   const totalSpent = round2(receipts.reduce((s, r) => s + r.total, 0));
   const halfEach = round2(totalSpent / 2);
@@ -257,9 +368,11 @@ export async function computeLedger() {
     if (ALLOWED_MEMBERS.has(r.payer)) paidBy[r.payer] = round2(paidBy[r.payer] + r.total);
   }
 
+  // Only CONFIRMED transfers apply to the 50/50 settlement balance!
   const transferredOut = { Anson: 0, Samantha: 0 };
   const transferredIn = { Anson: 0, Samantha: 0 };
   for (const t of transfers) {
+    if (t.status !== 'confirmed') continue;
     if (ALLOWED_MEMBERS.has(t.from)) transferredOut[t.from] = round2(transferredOut[t.from] + t.amount);
     if (ALLOWED_MEMBERS.has(t.to)) transferredIn[t.to] = round2(transferredIn[t.to] + t.amount);
   }
@@ -280,24 +393,38 @@ export async function computeLedger() {
     owesFrom = 'Samantha';
     owesTo = 'Anson';
     owesAmount = ansonNet;
-    settlementText = `Samantha 需轉帳 HK$${owesAmount.toFixed(2)} 俾 Anson`;
+    settlementText = `粉紅齋豬 Samantha 需轉帳 HK$${owesAmount.toFixed(2)} 俾黑屁豬 Anson`;
   } else if (samanthaNet > 0) {
     settlementStatus = 'pending';
     owesFrom = 'Anson';
     owesTo = 'Samantha';
     owesAmount = samanthaNet;
-    settlementText = `Anson 需轉帳 HK$${owesAmount.toFixed(2)} 俾 Samantha`;
+    settlementText = `黑屁豬 Anson 需轉帳 HK$${owesAmount.toFixed(2)} 俾粉紅齋豬 Samantha`;
   }
+
+  const activeUser = ALLOWED_MEMBERS.has(currentUser) ? currentUser : 'Anson';
+  const pendingForMeCount = pendingTransfers.filter((t) => t.to === activeUser).length;
 
   return {
     ok: true,
+    auth: {
+      user: activeUser,
+      hasSeparatePasswords: Boolean(String(process.env.SAMANTHA_PASSWORD || '').trim()),
+      pushEnabled: Boolean(
+        process.env.NTFY_TOPIC_ANSON ||
+          process.env.NTFY_TOPIC_SAMANTHA ||
+          process.env.TELEGRAM_BOT_TOKEN
+      ),
+    },
     meta: {
-      title: '屋企共用記帳本',
+      title: '黑屁豬 & 粉紅齋豬 屋企記帳本',
       members: ['Anson', 'Samantha'],
       currency: 'HK$',
       splitRule: '50/50',
       syncedAt: `${nowHKFormatted()} HKT`,
       aiEnabled: Boolean(process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY),
+      pendingCount: pendingTransfers.length,
+      pendingForMeCount,
     },
     summary: {
       totalReceipts: receipts.length,
@@ -329,5 +456,6 @@ export async function computeLedger() {
     receipts,
     items: orderedFlatItems,
     transfers,
+    pendingTransfers,
   };
 }

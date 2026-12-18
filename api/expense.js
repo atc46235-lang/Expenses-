@@ -25,7 +25,8 @@ async function getNextReceiptId() {
 }
 
 export default async function handler(req, res) {
-  if (!requireAuth(req, res)) return;
+  const authUser = requireAuth(req, res);
+  if (!authUser) return;
 
   if (req.method === 'POST') {
     try {
@@ -168,7 +169,7 @@ export default async function handler(req, res) {
         body: JSON.stringify(itemPayload),
       });
 
-      const ledger = await computeLedger();
+      const ledger = await computeLedger(authUser);
       return res.status(200).json({
         ...ledger,
         createdReceiptId: id,
@@ -207,7 +208,7 @@ export default async function handler(req, res) {
       }
 
       await sbRequest(`/rest/v1/receipts?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
-      const ledger = await computeLedger();
+      const ledger = await computeLedger(authUser);
       return res.status(200).json({ ...ledger, message: `已刪除單據 ${id}` });
     } catch (err) {
       return res.status(500).json({ ok: false, message: err.message || '刪除單據失敗' });

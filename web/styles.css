@@ -1087,4 +1087,214 @@ html, body {
   border-radius: 12px;
 }
 
+/* Dual Login Identity Selector */
+.login-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+.login-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 8px;
+  border-radius: 18px;
+  border: 2px solid var(--border);
+  background: #FFFFFF;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.login-pick-btn:active { transform: scale(0.95); }
+.login-pick-btn[data-user="Anson"].active {
+  background: var(--black-pig);
+  border-color: var(--black-pig);
+  color: #FFF3F7;
+  box-shadow: 0 8px 18px rgba(58, 52, 56, 0.24);
+}
+.login-pick-btn[data-user="Samantha"].active {
+  background: linear-gradient(135deg, #EB5E8B 0%, #FF86AA 100%);
+  border-color: var(--pink);
+  color: #FFFFFF;
+  box-shadow: 0 8px 18px rgba(235, 94, 139, 0.28);
+}
+.login-pick-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* Active User Pill & Notification Bell Badge */
+.topbar-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 2px 8px 2px 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.icon-btn {
+  position: relative;
+}
+.bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #FF2E63;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #EE6B94;
+  animation: heartPulse 1.6s ease-in-out infinite;
+}
+.nav-btn {
+  position: relative;
+}
+.nav-badge {
+  position: absolute;
+  top: 4px;
+  right: 12px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #FF2E63;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Pending Transfer Confirmation / Notification Cards */
+.pending-card {
+  border-radius: 22px;
+  padding: 15px 16px;
+  margin-bottom: 13px;
+  border: 2px solid rgba(255, 46, 99, 0.30);
+  background: linear-gradient(140deg, #FFFDFB 0%, #FFE6EF 55%, #FFF4DD 100%);
+  box-shadow: 0 10px 24px rgba(255, 46, 99, 0.14);
+}
+.pending-card.waiting {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: linear-gradient(140deg, #FFFDFB 0%, #FFF6DF 100%);
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.12);
+}
+.pending-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #C81E4C;
+  margin-bottom: 8px;
+}
+.pending-card.waiting .pending-head { color: #9A5513; }
+.pending-item-box {
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 16px;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid rgba(94, 58, 72, 0.10);
+}
+.pending-amt {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--black-pig);
+  margin: 4px 0;
+}
+.pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+.btn-confirm {
+  flex: 1;
+  min-width: 140px;
+  border: none;
+  background: linear-gradient(135deg, #169C5E 0%, #24B873 100%);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(22, 156, 94, 0.25);
+}
+.btn-confirm:active { transform: scale(0.96); }
+.btn-whatsapp {
+  flex: 1;
+  min-width: 150px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  border: none;
+  background: linear-gradient(135deg, #1EA952 0%, #25D366 100%);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(37, 211, 102, 0.24);
+}
+.btn-proof {
+  border: 1.5px solid rgba(235, 94, 139, 0.28);
+  background: #FFFFFF;
+  color: var(--pink-deep);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 9px 11px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.btn-reject {
+  border: 1.5px solid rgba(224, 62, 82, 0.22);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 9px 11px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.status-pill.pending { background: #FFF2D6; color: #9A5513; }
+.status-pill.confirmed { background: var(--green-bg); color: var(--green-text); }
+
+
 
