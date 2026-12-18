@@ -1040,4 +1040,51 @@ html, body {
   background: linear-gradient(90deg, #FF8EB1, #EB5E8B);
   transition: width 0.35s ease;
 }
+.merchant-bar-fill.dining {
+  background: linear-gradient(90deg, #FFA57A, #F06D3B);
+}
+
+/* Dining Out Badges & Highlight Card */
+.tag.dining {
+  padding: 2px 8px;
+  background: #FFF0E6;
+  color: #C94E1D;
+}
+.dining-hero {
+  background: linear-gradient(140deg, #FFFDFB 0%, #FFF1E6 65%, #FFEAF2 100%);
+  border: 1.5px solid rgba(255, 138, 91, 0.30);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.dining-hero:active { transform: scale(0.985); }
+.dining-share-badge {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #C94E1D;
+  border: 1px solid rgba(201, 78, 29, 0.20);
+  white-space: nowrap;
+}
+.dining-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dining-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.78);
+  padding: 8px 11px;
+  border-radius: 12px;
+}
+
 

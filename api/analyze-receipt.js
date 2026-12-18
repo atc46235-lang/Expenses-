@@ -16,12 +16,14 @@ function buildPrompt() {
     `1. 日期統一轉為 YYYY-MM-DD（注意香港收據常見 DD/MM/YY，例如 10/12/26 = 2026-12-10；如果睇唔到日期，用 ${today}）。`,
     '2. 時間用 24 小時制 HH:MM（如 19:32；睇唔到就空字串 ""）。',
     '3. 貨幣為港幣 HK$。',
-    '4. 每項貨品：originalPrice 係「單價（每件原價）」，discount 係該行嘅總折扣（必須用負數，例如買2件減 $4.10 就填 -4.10；冇折扣填 0），finalPrice = qty * originalPrice + discount。',
-    '5. 確保所有 items 嘅 finalPrice 加總等於收據 total（如有膠袋徵費／加一服務費／四捨五入差額，請加一項 item 令加總完全吻合）。',
-    '6. 嚴格私隱（必須遵守）：絕對不可抽取或輸出任何信用卡／扣帳卡資料（銀行名、Visa/Mastercard/AE、卡尾數4位、Auth/Approval Code、TID/MID/RRN/AID/TC、會員號、八達通卡號、積分餘額、持卡人全名）。若以信用卡付款，paymentMethod 一律留空字串 ""；非卡類只可填 八達通 / 現金 / PayMe / FPS。',
+    '4. receiptType：判斷收據類型，只能填 "dining"（餐廳堂食、茶餐廳、酒樓、素食館、咖啡店、外賣、甜品等出街食飯）或 "grocery"（超市、街市、日用品、家品、藥房、網購等屋企買嘢）。如見到檯號／人數／茶位／茶芥／加一服務費／堂食／外賣／餐廳名，一律填 "dining"。',
+    '5. 每項貨品／菜式：originalPrice 係「單價（每件原價）」，discount 係該行嘅總折扣（必須用負數，例如買2件減 $4.10 就填 -4.10；冇折扣填 0），finalPrice = qty * originalPrice + discount。',
+    '6. 確保所有 items 嘅 finalPrice 加總等於收據 total（如有加一服務費／茶位費／膠袋徵費／四捨五入差額，請加一項 item 令加總完全吻合）。',
+    '7. 嚴格私隱（必須遵守）：絕對不可抽取或輸出任何信用卡／扣帳卡資料（銀行名、Visa/Mastercard/AE、卡尾數4位、Auth/Approval Code、TID/MID/RRN/AID/TC、會員號、八達通卡號、積分餘額、持卡人全名）。若以信用卡付款，paymentMethod 一律留空字串 ""；非卡類只可填 八達通 / 現金 / PayMe / FPS。',
     '輸出 JSON 格式：',
     '{',
-    '  "merchant": "商戶名稱 (分店)",',
+    '  "receiptType": "grocery 或 dining",',
+    '  "merchant": "商戶或餐廳名稱 (分店)",',
     '  "date": "YYYY-MM-DD",',
     '  "time": "HH:MM",',
     '  "total": 125.70,',
@@ -29,12 +31,12 @@ function buildPrompt() {
     '  "note": "其他非敏感備註（不可含卡號／授權碼／會員號）",',
     '  "items": [',
     '    {',
-    '      "name": "貨品名稱",',
+    '      "name": "貨品或菜式名稱",',
     '      "qty": 2,',
     '      "originalPrice": 12.00,',
     '      "discount": -4.10,',
     '      "finalPrice": 19.90,',
-    '      "note": "例如 買2件$19.9 / 特價貨品（冇就空字串）"',
+    '      "note": "例如 買2件$19.9 / 加一服務費（冇就空字串）"',
     '    }',
     '  ]',
     '}',
@@ -85,8 +87,11 @@ function normalizeParsedReceipt(raw) {
 
   const sumItems = round2(items.reduce((s, it) => s + it.finalPrice, 0));
   const total = round2(raw.total) > 0 ? round2(raw.total) : sumItems;
+  const rawType = String(raw.receiptType || '').trim().toLowerCase();
+  const receiptType = rawType === 'dining' ? 'dining' : 'grocery';
 
   return {
+    receiptType,
     merchant: String(raw.merchant || '').trim(),
     date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '').trim()) ? String(raw.date).trim() : todayHK(),
     time: /^\d{2}:\d{2}$/.test(String(raw.time || '').trim()) ? String(raw.time).trim() : '',

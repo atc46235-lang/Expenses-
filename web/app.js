@@ -18,6 +18,8 @@
     statsPeriod: '7d',
     trendUnit: 'day',
     selectedCat: '',
+    receiptType: 'grocery',
+    typeFilter: 'ALL',
   };
 
   function fmtHKD(n) {
@@ -148,8 +150,38 @@
     return escapeHtml(name);
   }
 
+  function cleanDisplayNote(note) {
+    return String(note || '')
+      .replace(/^\s*\[餐廳用餐\]\s*/i, '')
+      .trim();
+  }
+
+  const SUPERMARKET_RE =
+    /(\byata\b|一田|don\s*don\s*donki|\bdonki\b|驚安|wellcome|惠康|parknshop|百佳|\bm\s*&\s*s\b|marks\s*&\s*spencer|馬莎|best\s*mart\s*360|優品\s*360|\baeon\b|永旺|city'?super|market\s*place|jasons|\bfusion\b|\btaste\b|\b759\b|阿信屋|mannings|萬寧|watsons|屈臣氏|hktvmall|大生生活|佳宝|佳寶|sogo|崇光|街市|超市|supermarket|grocery|groceries|藥房|pharmacy|muji|無印|ikea|宜家|uny|apita|fresh|新鮮生活|3hreesixty)/i;
+
+  const DINING_MERCHANT_RE =
+    /(功德林|素食|齋|餐廳|茶餐廳|冰室|冰廳|酒樓|酒家|小廚|小館|私房菜|飯店|大排檔|茶居|點心|飲茶|拉麵|烏冬|麵家|麵館|車仔麵|雲吞麵|米線|譚仔|三哥|壽司|刺身|居酒屋|燒肉|烤肉|火鍋|打邊爐|放題|串燒|餃子|粥品|糖水|甜品|咖啡|茶室|西餐廳|扒房|海鮮坊|大家樂|大快活|美心|麥當勞|肯德基|薩莉亞|壽司郎|元氣|爭鮮|敏華|翠華|紅茶|太興|稻香|利苑|添好運|海底撈|牛角|溫野菜|一蘭|吉野家|食其家|sukiya|mos\s*burger|five\s*guys|shake\s*shack|pizza|burger|cafe|coffee|bistro|kitchen|restaurant|dining|diner|sushi|ramen|udon|izakaya|grill|noodle|dim\s*sum|vegetarian|vegan|eatery|bakery|foodpanda|keeta|deliveroo|uber\s*eats)/i;
+
+  const DINING_ITEM_RE = /(服務費|加一|茶位|茶芥|茶\/水|堂食|煲仔飯|二人餐|套餐|午市|晚市|下午茶餐)/i;
+
+  function isDiningReceipt(r) {
+    if (!r) return false;
+    const note = String(r.note || '');
+    if (/\[餐廳用餐\]/i.test(note)) return true;
+    const merchant = String(r.merchant || '');
+    if (SUPERMARKET_RE.test(merchant)) return false;
+    if (DINING_MERCHANT_RE.test(merchant)) return true;
+    if (/(檯號|入座|茶位|茶芥|加一|堂食|外賣|餐廳)/i.test(note)) return true;
+    const items = Array.isArray(r.items) ? r.items : [];
+    if (items.some((it) => DINING_ITEM_RE.test(String(it.name || '') + ' ' + String(it.note || '')))) {
+      return true;
+    }
+    return false;
+  }
+
   function renderReceiptRow(r) {
     const isSam = r.payer === 'Samantha';
+    const isDin = isDiningReceipt(r);
     const pCount = (r.photos || []).length;
     return `
       <div class="receipt-item" onclick="window.__app.openDetail('${escapeHtml(r.id)}')">
@@ -158,6 +190,7 @@
           <div class="receipt-summary">${escapeHtml(r.summary || '（無項目摘要）')}</div>
           <div class="receipt-meta">
             <span class="tag ${isSam ? 'samantha' : ''}">${pigIcon(r.payer)} ${escapeHtml(r.payer)} 俾</span>
+            ${isDin ? '<span class="tag dining">🍽️ 餐廳</span>' : ''}
             <span>${escapeHtml(r.id)}</span>
             <span>${escapeHtml(r.date)}${r.time ? ' ' + escapeHtml(r.time) : ''}</span>
             ${pCount ? `<span class="tag photo">📷 ${pCount}</span>` : ''}
@@ -210,7 +243,7 @@
     const isSettled = s.settlementStatus !== 'pending';
     document.getElementById('heroCard').classList.toggle('settled', isSettled);
     document.getElementById('heroText').textContent = isSettled ? '兩隻豬仔已經清晒數啦！🎉' : s.settlementText;
-    document.getElementById('heroCount').textContent = `共 ${s.totalReceipts} 張單據 · ${s.totalItems} 件貨品`;
+    document.getElementById('heroCount').textContent = `共 ${s.totalReceipts} 張單據 · ${s.totalItems} 項紀錄`;
     document.getElementById('btnQuickSettle').classList.toggle('hidden', isSettled);
 
     const pigScene = document.getElementById('heroPigScene');
@@ -253,7 +286,7 @@
     const recentEl = document.getElementById('recentReceiptsList');
     recentEl.innerHTML = d.receipts.length
       ? d.receipts.slice(0, 4).map(renderReceiptRow).join('')
-      : '<div class="empty-state">未有消費紀錄，撳下方「影單入數」開始記帳！</div>';
+      : '<div class="empty-state">未有消費紀錄，撳下方「入數」開始記帳！</div>';
 
     renderHistory();
     renderSettlePage();
@@ -265,12 +298,21 @@
     if (!d) return;
     const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
     const pf = state.payerFilter;
+    const tf = state.typeFilter;
     const container = document.getElementById('historyList');
-    document.getElementById('payerFilterChips').style.display = state.historySub === 'transfers' ? 'none' : 'flex';
+    const showFilters = state.historySub !== 'transfers';
+    document.getElementById('payerFilterChips').style.display = showFilters ? 'flex' : 'none';
+    const typeChipsEl = document.getElementById('typeFilterChips');
+    if (typeChipsEl) typeChipsEl.style.display = showFilters ? 'flex' : 'none';
+
+    const receiptDiningMap = new Map((d.receipts || []).map((r) => [r.id, isDiningReceipt(r)]));
 
     if (state.historySub === 'receipts') {
       const list = d.receipts.filter((r) => {
         if (pf !== 'ALL' && r.payer !== pf) return false;
+        const isDin = receiptDiningMap.get(r.id);
+        if (tf === 'dining' && !isDin) return false;
+        if (tf === 'grocery' && isDin) return false;
         if (!q) return true;
         return (r.id + ' ' + r.merchant + ' ' + r.summary + ' ' + r.note + ' ' + r.date).toLowerCase().includes(q);
       });
@@ -279,12 +321,15 @@
         : '<div class="empty-state">搵唔到符合條件嘅消費單據</div>';
     } else if (state.historySub === 'items') {
       const list = d.items.filter((it) => {
-          if (pf !== 'ALL' && it.payer !== pf) return false;
-          if (!q) return true;
-          return (it.receiptId + ' ' + it.merchant + ' ' + it.name + ' ' + it.note + ' ' + it.date)
-            .toLowerCase()
-            .includes(q);
-        });
+        if (pf !== 'ALL' && it.payer !== pf) return false;
+        const isDin = Boolean(receiptDiningMap.get(it.receiptId));
+        if (tf === 'dining' && !isDin) return false;
+        if (tf === 'grocery' && isDin) return false;
+        if (!q) return true;
+        return (it.receiptId + ' ' + it.merchant + ' ' + it.name + ' ' + it.note + ' ' + it.date)
+          .toLowerCase()
+          .includes(q);
+      });
       container.innerHTML = list.length
         ? list
             .map(
@@ -294,6 +339,7 @@
               <div class="receipt-merchant">${escapeHtml(it.name)}</div>
               <div class="receipt-meta">
                 <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${escapeHtml(it.payer)}</span>
+                ${receiptDiningMap.get(it.receiptId) ? '<span class="tag dining">🍽️ 餐廳</span>' : ''}
                 <span>${escapeHtml(it.merchant)}</span>
                 <span>${escapeHtml(it.date)}${it.time ? ' ' + escapeHtml(it.time) : ''}</span>
                 ${it.discount < 0 ? `<span style="color:var(--green-text);font-weight:700;">折 ${fmtHKD(it.discount)}</span>` : ''}
@@ -306,7 +352,7 @@
           </div>`
             )
             .join('')
-        : '<div class="empty-state">搵唔到符合條件嘅貨品明細</div>';
+        : '<div class="empty-state">搵唔到符合條件嘅貨品／菜式明細</div>';
     } else {
       const list = d.transfers.filter((t) => {
         if (!q) return true;
@@ -332,14 +378,17 @@
   function openDetail(receiptId) {
     const r = (state.data?.receipts || []).find((x) => x.id === receiptId);
     if (!r) return;
+    const isDin = isDiningReceipt(r);
+    const displayNote = cleanDisplayNote(r.note);
     document.getElementById('detailTitle').textContent = `${r.id} · ${r.merchant}`;
 
     let html = `
+      <div class="detail-kv"><span>消費類型</span><span>${isDin ? '<span class="tag dining">🍽️ 餐廳 / 出街食飯</span>' : '🛒 屋企買嘢 / 超市'}</span></div>
       <div class="detail-kv"><span>日期時間</span><span>${escapeHtml(r.date)} ${escapeHtml(r.time)}</span></div>
       <div class="detail-kv"><span>付款人</span><span>${pigIcon(r.payer)} ${pigShortName(r.payer)}</span></div>
       <div class="detail-kv"><span>總金額 / 每人一半</span><span class="num">${fmtHKD(r.total)} / ${fmtHKD(r.half)}</span></div>
       ${r.paymentMethod ? `<div class="detail-kv"><span>付款方式</span><span>${escapeHtml(r.paymentMethod)}</span></div>` : ''}
-      ${r.note ? `<div class="detail-kv"><span>備註</span><span>${escapeHtml(r.note)}</span></div>` : ''}
+      ${displayNote ? `<div class="detail-kv"><span>備註</span><span>${escapeHtml(displayNote)}</span></div>` : ''}
     `;
 
     if (r.photos && r.photos.length) {
@@ -528,13 +577,22 @@
       if (d.note) document.getElementById('inNotes').value = d.note;
       if (d.total) document.getElementById('inTotal').value = Number(d.total).toFixed(2);
 
+      const detectedDining =
+        d.receiptType === 'dining' ||
+        isDiningReceipt({ merchant: d.merchant, note: d.note, items: d.items });
+      setReceiptType(detectedDining ? 'dining' : 'grocery');
+
       if (Array.isArray(d.items) && d.items.length > 0) {
         setEntryMode('items');
         document.getElementById('itemsContainer').innerHTML = '';
         d.items.forEach((it) => addItemRow(it));
         recalcItemsSum(false);
       }
-      showToast('✨ AI 讀單完成！請核對後按確定入數');
+      showToast(
+        detectedDining
+          ? '✨ AI 讀單完成（已自動辨認為 🍽️ 餐廳食飯）！請核對後按確定入數'
+          : '✨ AI 讀單完成！請核對後按確定入數'
+      );
     } catch (e) {
       if (e.message !== 'Unauthorized') showToast('AI 讀單連線失敗，請重試');
     } finally {
@@ -550,7 +608,7 @@
     wrap.className = 'item-card';
     wrap.innerHTML = `
       <div class="item-card-top">
-        <input type="text" class="input item-name" placeholder="貨品名稱（如：日本番薯）" value="${escapeHtml(it.name)}" />
+        <input type="text" class="input item-name" placeholder="貨品／菜式名稱（如：日本番薯 / 煲仔飯）" value="${escapeHtml(it.name)}" />
         <button type="button" class="item-del" title="刪除">×</button>
       </div>
       <div class="item-nums">
@@ -571,7 +629,7 @@
           <div class="item-actual num">$0.00</div>
         </div>
       </div>
-      <input type="text" class="input item-note" placeholder="優惠備註（可選）" value="${escapeHtml(it.note || '')}" style="margin-top:6px;padding:7px 10px;font-size:12.5px;" />
+      <input type="text" class="input item-note" placeholder="優惠／備註（可選）" value="${escapeHtml(it.note || '')}" style="margin-top:6px;padding:7px 10px;font-size:12.5px;" />
     `;
     wrap.querySelector('.item-del').addEventListener('click', () => {
       wrap.remove();
@@ -628,15 +686,20 @@
     document.getElementById('quickModeBlock').classList.toggle('hidden', mode !== 'quick');
   }
 
+  function setReceiptType(rtype) {
+    state.receiptType = rtype === 'dining' ? 'dining' : 'grocery';
+    document.querySelectorAll('#receiptTypeSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.rtype === state.receiptType));
+  }
+
   async function submitExpense(forceDuplicate) {
     const merchant = document.getElementById('inMerchant').value.trim();
     const total = Number(document.getElementById('inTotal').value) || 0;
-    if (!merchant) return showToast('請填寫商戶／地點');
+    if (!merchant) return showToast('請填寫商戶／餐廳名稱');
     if (total <= 0) return showToast('請輸入有效嘅總金額');
 
     const photos = [];
     if (state.itemPhotoDataUrl) {
-      photos.push({ dataUrl: state.itemPhotoDataUrl, kind: 'item', caption: '貨品實物相' });
+      photos.push({ dataUrl: state.itemPhotoDataUrl, kind: 'item', caption: state.receiptType === 'dining' ? '美食實物相' : '貨品實物相' });
     }
     if (state.receiptImgObj && document.getElementById('chkSaveReceipt').checked) {
       const croppedUrl = renderImageToJpeg(state.receiptImgObj, 1080, state.receiptCropPct);
@@ -644,6 +707,9 @@
     }
 
     const items = state.entryMode === 'items' ? collectItems().filter((x) => x.name) : [];
+    const rawNote = cleanDisplayNote(document.getElementById('inNotes').value.trim());
+    const finalNote = state.receiptType === 'dining' ? (rawNote ? `[餐廳用餐] ${rawNote}` : '[餐廳用餐]') : rawNote;
+
     const payload = {
       merchant,
       date: document.getElementById('inDate').value || todayLocal(),
@@ -653,7 +719,7 @@
       summary: state.entryMode === 'quick' ? document.getElementById('inQuickSummary').value.trim() : '',
       items,
       paymentMethod: document.getElementById('inPayMethod').value.trim(),
-      note: document.getElementById('inNotes').value.trim(),
+      note: finalNote,
       photos,
       forceDuplicate: Boolean(forceDuplicate),
     };
@@ -691,6 +757,7 @@
   function resetExpenseForm() {
     clearReceiptImage();
     clearItemPhoto();
+    setReceiptType('grocery');
     document.getElementById('inMerchant').value = '';
     document.getElementById('inDate').value = todayLocal();
     document.getElementById('inTime').value = nowTimeLocal();
@@ -876,6 +943,10 @@
   });
   document.getElementById('btnSubmitExpense').addEventListener('click', () => submitExpense(false));
 
+  document.querySelectorAll('#receiptTypeSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setReceiptType(btn.dataset.rtype));
+  });
+
   document.querySelectorAll('#historySubSeg .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.historySub = btn.dataset.sub;
@@ -887,6 +958,13 @@
     ch.addEventListener('click', () => {
       state.payerFilter = ch.dataset.filter;
       document.querySelectorAll('#payerFilterChips .chip').forEach((c) => c.classList.toggle('active', c === ch));
+      renderHistory();
+    });
+  });
+  document.querySelectorAll('#typeFilterChips .chip').forEach((ch) => {
+    ch.addEventListener('click', () => {
+      state.typeFilter = ch.dataset.tfilter;
+      document.querySelectorAll('#typeFilterChips .chip').forEach((c) => c.classList.toggle('active', c === ch));
       renderHistory();
     });
   });
@@ -909,9 +987,10 @@
 
   // ---- Analytics & Charts Engine ----
   const CAT_DEFS = [
+    { key: 'dining', label: '🍽️ 餐廳・出街食飯', short: '餐廳食飯', color: '#FF8A5B' },
     { key: 'fruit', label: '🍎 生果', short: '生果', color: '#FF7CA3' },
     { key: 'veg', label: '🥬 蔬菜・菇・根莖', short: '蔬菜', color: '#55B889' },
-    { key: 'meat', label: '🥩 肉類・海鮮・蛋', short: '肉蛋', color: '#F4976C' },
+    { key: 'meat', label: '🥩 肉類・海鮮・蛋', short: '肉蛋', color: '#5DA9E9' },
     { key: 'drink', label: '🥛 飲品・奶類・零食', short: '飲品零食', color: '#F6BD60' },
     { key: 'other', label: '🧴 日用品・其他', short: '其他', color: '#9D91A6' },
   ];
@@ -934,9 +1013,9 @@
     ) {
       return 'fruit';
     }
-    // 3. Vegetables / Mushrooms / Roots / Herbs
+    // 3. Vegetables / Mushrooms / Roots / Herbs (note: 油雞菌 is a mushroom, checked BEFORE meat!)
     if (
-      /(菜|小松菜|生菜|白菜|菜心|芥蘭|菠菜|通菜|莧菜|西洋菜|西蘭花|椰菜|椰菜花|羽衣甘藍|秋葵|苦瓜|青瓜|黃瓜|冬瓜|節瓜|南瓜|絲瓜|勝瓜|蕃茄|番茄|車厘茄|茄子|矮瓜|青椒|紅椒|彩椒|甜椒|辣椒|菇|杏鮑菇|雪白菇|鴻喜菇|金針菇|冬菇|香菇|秀珍菇|雞髀菇|木耳|番薯|蕃薯|地瓜|薯仔|馬鈴薯|淮山|山藥|長芋|芋頭|蘿蔔|紅蘿蔔|甘筍|白蘿蔔|蓮藕|蒜|薑|蔥|洋蔥|乾蔥|芫荽|西芹|芹菜|粟米|玉米|豆角|四季豆|荷蘭豆|蜜糖豆|毛豆|芽菜|豆腐|豆卜|腐竹|枝竹|筍|蘆筍|komatsuna|goya|nagaimo|garlic|ginger|onion|okra|mushroom|sweet potato|potato|tomato|spinach|broccoli|cauliflower|lettuce|cabbage|carrot|cucumber|eggplant|pepper|asparagus|corn|tofu|radish|daikon|yam|veg)/.test(
+      /(菜|小松菜|生菜|白菜|菜心|芥蘭|菠菜|通菜|莧菜|西洋菜|西蘭花|椰菜|椰菜花|羽衣甘藍|秋葵|苦瓜|青瓜|黃瓜|冬瓜|節瓜|南瓜|絲瓜|勝瓜|蕃茄|番茄|車厘茄|茄子|矮瓜|青椒|紅椒|彩椒|甜椒|辣椒|油雞菌|菇|杏鮑菇|雪白菇|鴻喜菇|金針菇|冬菇|香菇|秀珍菇|雞髀菇|猴頭菇|木耳|番薯|蕃薯|地瓜|薯仔|馬鈴薯|淮山|山藥|長芋|芋頭|蘿蔔|紅蘿蔔|甘筍|白蘿蔔|蓮藕|蒜|薑|蔥|洋蔥|乾蔥|芫荽|西芹|芹菜|粟米|玉米|豆角|四季豆|荷蘭豆|蜜糖豆|毛豆|芽菜|豆腐|豆卜|腐竹|枝竹|筍|蘆筍|komatsuna|goya|nagaimo|garlic|ginger|onion|okra|mushroom|sweet potato|potato|tomato|spinach|broccoli|cauliflower|lettuce|cabbage|carrot|cucumber|eggplant|pepper|asparagus|corn|tofu|radish|daikon|yam|veg)/.test(
         s
       )
     ) {
@@ -1017,8 +1096,29 @@
     }
 
     // Build flat entries so every dollar of every receipt is accounted for
+    // Restaurant/dining receipts are classified whole-receipt as 'dining' so dishes don't pollute home veg/fruit stats
     const entries = [];
+    const diningReceipts = [];
     for (const r of filtered) {
+      const isDin = isDiningReceipt(r);
+      if (isDin) {
+        diningReceipts.push(r);
+        entries.push({
+          receiptId: r.id,
+          date: r.date,
+          time: r.time || '',
+          merchant: r.merchant,
+          payer: r.payer,
+          name: r.merchant,
+          summary: r.summary || '',
+          qty: 1,
+          amount: Number(r.total) || 0,
+          note: cleanDisplayNote(r.note),
+          cat: 'dining',
+          isMeal: true,
+        });
+        continue;
+      }
       if (Array.isArray(r.items) && r.items.length) {
         for (const it of r.items) {
           entries.push({
@@ -1050,7 +1150,7 @@
       }
     }
 
-    return { filtered, entries, startStr, endStr, spanDays };
+    return { filtered, entries, diningReceipts, startStr, endStr, spanDays };
   }
 
   function selectCat(catKey) {
@@ -1060,7 +1160,7 @@
 
   function renderStats() {
     if (!state.data) return;
-    const { filtered, entries, startStr, endStr, spanDays } = getStatsData();
+    const { filtered, entries, diningReceipts, startStr, endStr, spanDays } = getStatsData();
     const total = Math.round(entries.reduce((s, e) => s + e.amount, 0) * 100) / 100;
 
     document.getElementById('statsRangeLabel').textContent = `${startStr} 至 ${endStr}（${spanDays} 日 · ${filtered.length} 張單）`;
@@ -1094,9 +1194,24 @@
       <span>🐷 每人每日 ${fmtHKD(dailyPerPerson)}</span>
     `;
 
+    // Dining Out Focus Card
+    const diningAmt = byCat.dining.amount;
+    const mealCount = diningReceipts.length;
+    const diningShare = total > 0 ? Math.round((diningAmt / total) * 1000) / 10 : 0;
+    const avgPerMeal = mealCount > 0 ? diningAmt / mealCount : 0;
+    const weeklyDining = spanDays <= 7 ? diningAmt : (diningAmt / spanDays) * 7;
+
+    document.getElementById('diningShareBadge').textContent = `佔總開支 ${diningShare.toFixed(1)}%`;
+    document.getElementById('diningTotalVal').textContent = fmtHKD(diningAmt);
+    document.getElementById('diningHalfSub').textContent = `每人一半 ${fmtHKD(diningAmt / 2)} · 共 ${mealCount} 餐`;
+    document.getElementById('diningRatesBar').innerHTML = `
+      <span>🍴 平均每餐 ${fmtHKD(avgPerMeal)}（每人 ${fmtHKD(avgPerMeal / 2)}）</span>
+      <span>📅 約每週 ${fmtHKD(weeklyDining)}</span>
+    `;
+
     // Donut Chart
     const activeCats = CAT_DEFS.map((c) => byCat[c.key]).filter((c) => c.amount > 0);
-    document.getElementById('donutItemCount').textContent = `${entries.length} 項`;
+    document.getElementById('donutItemCount').textContent = `${filtered.length} 張單`;
     const r = 44;
     const circ = 2 * Math.PI * r;
     const svg = document.getElementById('donutSvg');
@@ -1142,13 +1257,14 @@
         .map((c) => {
           const pct = total > 0 ? ((c.amount / total) * 100).toFixed(1) : '0.0';
           const isSel = state.selectedCat === c.key;
+          const unitLbl = c.key === 'dining' ? '餐' : '項';
           return `
             <div class="legend-row ${isSel ? 'active' : ''}" onclick="window.__app.selectCat('${c.key}')">
               <div class="legend-left">
                 <span class="legend-dot" style="background:${c.color};"></span>
                 <div>
                   <div class="legend-name">${c.label}</div>
-                  <div class="legend-cnt">${c.items.length} 項 · 每人 ${fmtHKD(c.amount / 2)}</div>
+                  <div class="legend-cnt">${c.items.length} ${unitLbl} · 每人 ${fmtHKD(c.amount / 2)}</div>
                 </div>
               </div>
               <div class="legend-right">
@@ -1165,10 +1281,11 @@
     const drillEl = document.getElementById('catDrilldown');
     const selCatObj = state.selectedCat && byCat[state.selectedCat]?.items.length ? byCat[state.selectedCat] : null;
     if (selCatObj) {
+      const unitLbl = selCatObj.key === 'dining' ? '餐' : '項';
       drillEl.classList.remove('hidden');
       drillEl.innerHTML = `
         <div class="cat-drill-head">
-          <span>${selCatObj.label}明細（${selCatObj.items.length} 項）</span>
+          <span>${selCatObj.label}明細（${selCatObj.items.length} ${unitLbl}）</span>
           <button type="button" style="border:none;background:none;color:var(--text-muted);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;" onclick="window.__app.selectCat('')">收起 ×</button>
         </div>
         ${selCatObj.items
@@ -1177,14 +1294,16 @@
           <div class="receipt-item" style="padding:8px 2px;" onclick="window.__app.openDetail('${escapeHtml(it.receiptId)}')">
             <div style="min-width:0;flex:1;">
               <div class="receipt-merchant" style="font-size:13.5px;">${escapeHtml(it.name)}</div>
+              ${it.isMeal && it.summary ? `<div class="receipt-summary" style="font-size:12px;">${escapeHtml(it.summary)}</div>` : ''}
               <div class="receipt-meta" style="margin-top:3px;">
                 <span class="tag ${it.payer === 'Samantha' ? 'samantha' : ''}">${pigIcon(it.payer)} ${escapeHtml(it.payer)}</span>
-                <span>${escapeHtml(it.merchant)}</span>
-                <span>${escapeHtml(it.date)}</span>
+                ${!it.isMeal ? `<span>${escapeHtml(it.merchant)}</span>` : ''}
+                <span>${escapeHtml(it.date)}${it.time ? ' ' + escapeHtml(it.time) : ''}</span>
               </div>
             </div>
             <div class="receipt-right">
               <div class="receipt-total num" style="font-size:14px;">${fmtHKD(it.amount)}</div>
+              ${it.isMeal ? `<div class="receipt-half num">各 ${fmtHKD(it.amount / 2)}</div>` : ''}
             </div>
           </div>`
           )
@@ -1234,6 +1353,19 @@
         [/\buny\b|\bapita\b/, 'UNY / APITA'],
         [/\bfresh\b|新鮮生活/, 'FRESH 新鮮生活'],
         [/\b3hreesixty\b/, '3hreesixty'],
+        [/功德林/, '功德林 上海素食'],
+        [/譚仔三哥|三哥/, '譚仔三哥'],
+        [/譚仔/, '譚仔雲南米線'],
+        [/大家樂/, '大家樂'],
+        [/大快活/, '大快活'],
+        [/壽司郎|sushiro/, '壽司郎'],
+        [/元氣壽司|genki/, '元氣壽司'],
+        [/薩莉亞|saizeriya/, '薩莉亞'],
+        [/敏華冰廳/, '敏華冰廳'],
+        [/翠華/, '翠華餐廳'],
+        [/太興/, '太興'],
+        [/starbucks|星巴克/, 'Starbucks'],
+        [/pacific\s*coffee/, 'Pacific Coffee'],
       ];
       for (const [re, canonical] of brandRules) {
         if (re.test(lc)) return canonical;
@@ -1244,10 +1376,12 @@
     const merchMap = new Map();
     for (const r of filtered) {
       const mKey = normalizeMerchantBrand(r.merchant);
-      if (!merchMap.has(mKey)) merchMap.set(mKey, { name: mKey, total: 0, count: 0 });
+      const isDin = isDiningReceipt(r);
+      if (!merchMap.has(mKey)) merchMap.set(mKey, { name: mKey, total: 0, count: 0, isDining: isDin });
       const obj = merchMap.get(mKey);
       obj.total = Math.round((obj.total + (Number(r.total) || 0)) * 100) / 100;
       obj.count += 1;
+      if (isDin) obj.isDining = true;
     }
     const merchList = Array.from(merchMap.values()).sort((a, b) => b.total - a.total);
     document.getElementById('merchantCountLabel').textContent = `${merchList.length} 間`;
@@ -1258,11 +1392,11 @@
             (m) => `
           <div class="merchant-row">
             <div class="merchant-top">
-              <span class="merchant-name">${escapeHtml(m.name)} <span style="font-size:11px;color:var(--text-muted);font-weight:600;">(${m.count}單)</span></span>
+              <span class="merchant-name">${m.isDining ? '🍽️ ' : ''}${escapeHtml(m.name)} <span style="font-size:11px;color:var(--text-muted);font-weight:600;">(${m.count}${m.isDining ? '餐' : '單'})</span></span>
               <span class="num">${fmtHKD(m.total)}</span>
             </div>
             <div class="merchant-bar-track">
-              <div class="merchant-bar-fill" style="width:${Math.max(6, Math.round((m.total / maxMerch) * 100))}%"></div>
+              <div class="merchant-bar-fill ${m.isDining ? 'dining' : ''}" style="width:${Math.max(6, Math.round((m.total / maxMerch) * 100))}%"></div>
             </div>
           </div>`
           )
@@ -1278,7 +1412,9 @@
       sourceEntries.push(...periodEntries);
     } else {
       for (const r of allReceipts) {
-        if (Array.isArray(r.items) && r.items.length) {
+        if (isDiningReceipt(r)) {
+          sourceEntries.push({ date: r.date, amount: Number(r.total) || 0, cat: 'dining' });
+        } else if (Array.isArray(r.items) && r.items.length) {
           for (const it of r.items) {
             sourceEntries.push({ date: r.date, amount: Number(it.finalPrice) || 0, cat: classifyItem(it.name, it.note) });
           }
@@ -1288,6 +1424,14 @@
       }
     }
 
+    const mkBucket = (key, label) => ({ key, label, dining: 0, fruit: 0, veg: 0, other: 0 });
+    const addEntry = (b, e) => {
+      if (e.cat === 'dining') b.dining += e.amount;
+      else if (e.cat === 'fruit') b.fruit += e.amount;
+      else if (e.cat === 'veg') b.veg += e.amount;
+      else b.other += e.amount;
+    };
+
     const buckets = new Map();
     if (unit === 'day') {
       if (state.statsPeriod === '7d') {
@@ -1296,42 +1440,27 @@
           const dt = new Date(sDt);
           dt.setDate(sDt.getDate() + i);
           const k = fmtYMD(dt);
-          buckets.set(k, { key: k, label: k.slice(5).replace('-', '/'), fruit: 0, veg: 0, other: 0 });
+          buckets.set(k, mkBucket(k, k.slice(5).replace('-', '/')));
         }
       }
       for (const e of sourceEntries) {
         if (!e.date) continue;
-        if (!buckets.has(e.date)) {
-          buckets.set(e.date, { key: e.date, label: e.date.slice(5).replace('-', '/'), fruit: 0, veg: 0, other: 0 });
-        }
-        const b = buckets.get(e.date);
-        if (e.cat === 'fruit') b.fruit += e.amount;
-        else if (e.cat === 'veg') b.veg += e.amount;
-        else b.other += e.amount;
+        if (!buckets.has(e.date)) buckets.set(e.date, mkBucket(e.date, e.date.slice(5).replace('-', '/')));
+        addEntry(buckets.get(e.date), e);
       }
     } else if (unit === 'week') {
       for (const e of sourceEntries) {
         if (!e.date) continue;
         const wk = getMondayYMD(e.date);
-        if (!buckets.has(wk)) {
-          buckets.set(wk, { key: wk, label: wk.slice(5).replace('-', '/') + '週', fruit: 0, veg: 0, other: 0 });
-        }
-        const b = buckets.get(wk);
-        if (e.cat === 'fruit') b.fruit += e.amount;
-        else if (e.cat === 'veg') b.veg += e.amount;
-        else b.other += e.amount;
+        if (!buckets.has(wk)) buckets.set(wk, mkBucket(wk, wk.slice(5).replace('-', '/') + '週'));
+        addEntry(buckets.get(wk), e);
       }
     } else {
       for (const e of sourceEntries) {
         if (!e.date) continue;
         const ym = e.date.slice(0, 7);
-        if (!buckets.has(ym)) {
-          buckets.set(ym, { key: ym, label: ym.slice(2).replace('-', '/'), fruit: 0, veg: 0, other: 0 });
-        }
-        const b = buckets.get(ym);
-        if (e.cat === 'fruit') b.fruit += e.amount;
-        else if (e.cat === 'veg') b.veg += e.amount;
-        else b.other += e.amount;
+        if (!buckets.has(ym)) buckets.set(ym, mkBucket(ym, ym.slice(2).replace('-', '/')));
+        addEntry(buckets.get(ym), e);
       }
     }
 
@@ -1344,10 +1473,11 @@
       return;
     }
 
-    const maxVal = Math.max(1, ...list.map((b) => b.fruit + b.veg + b.other));
+    const maxVal = Math.max(1, ...list.map((b) => b.dining + b.fruit + b.veg + b.other));
     chartEl.innerHTML = list
       .map((b) => {
-        const sum = Math.round((b.fruit + b.veg + b.other) * 100) / 100;
+        const sum = Math.round((b.dining + b.fruit + b.veg + b.other) * 100) / 100;
+        const dH = b.dining > 0 ? Math.max(4, Math.round((b.dining / maxVal) * 100)) : 0;
         const fH = b.fruit > 0 ? Math.max(4, Math.round((b.fruit / maxVal) * 100)) : 0;
         const vH = b.veg > 0 ? Math.max(4, Math.round((b.veg / maxVal) * 100)) : 0;
         const oH = b.other > 0 ? Math.max(4, Math.round((b.other / maxVal) * 100)) : 0;
@@ -1356,6 +1486,7 @@
           <div class="trend-col">
             <div class="trend-val num ${sum <= 0 ? 'zero' : ''}">${valText}</div>
             <div class="trend-track">
+              ${dH ? `<div class="trend-seg" style="height:${dH}%;background:#FF8A5B;" title="餐廳食飯 ${fmtHKD(b.dining)}"></div>` : ''}
               ${fH ? `<div class="trend-seg" style="height:${fH}%;background:#FF7CA3;" title="生果 ${fmtHKD(b.fruit)}"></div>` : ''}
               ${vH ? `<div class="trend-seg" style="height:${vH}%;background:#55B889;" title="蔬菜 ${fmtHKD(b.veg)}"></div>` : ''}
               ${oH ? `<div class="trend-seg" style="height:${oH}%;background:#F6BD60;" title="其他 ${fmtHKD(b.other)}"></div>` : ''}
@@ -1389,6 +1520,7 @@
 
   document.getElementById('pillFruit').addEventListener('click', () => selectCat('fruit'));
   document.getElementById('pillVeg').addEventListener('click', () => selectCat('veg'));
+  document.getElementById('diningHeroCard').addEventListener('click', () => selectCat('dining'));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
