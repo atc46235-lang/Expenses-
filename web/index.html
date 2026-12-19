@@ -244,11 +244,11 @@
               <div id="receiptCropMask" class="crop-mask" style="height:28%;">✂️ 底部會被裁走（唔會上傳）</div>
             </div>
             <div class="crop-controls">
-              <div style="display:flex;justify-content:space-between;font-weight:700;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700;">
                 <span>✂️ 裁走底部信用卡部分</span>
-                <span id="cropPctLabel" class="num">保留上方 72%</span>
+                <span id="cropPctLabel" class="num" style="white-space:nowrap;">保留上方 72%</span>
               </div>
-              <input id="cropRange" type="range" min="35" max="100" value="72" />
+              <input id="cropRange" type="range" min="20" max="100" value="72" />
             </div>
             <div class="preview-actions">
               <button type="button" class="btn-ai" id="btnAnalyzeAI">✨ AI 幫豬仔讀單</button>

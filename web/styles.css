@@ -794,10 +794,10 @@ html, body {
 .toast {
   position: fixed; top: calc(74px + env(safe-area-inset-top, 0px)); left: 50%;
   transform: translateX(-50%) translateY(-10px);
-  background: var(--black-pig); color: #FFEBF2; padding: 10px 18px; border-radius: 999px;
-  font-size: 13px; font-weight: 700; z-index: 95; opacity: 0; pointer-events: none; transition: all 0.22s ease;
-  max-width: 90vw; text-align: center;
-  box-shadow: 0 8px 20px rgba(58, 52, 56, 0.25);
+  background: var(--black-pig); color: #FFEBF2; padding: 11px 16px; border-radius: 18px;
+  font-size: 13px; font-weight: 700; line-height: 1.45; z-index: 95; opacity: 0; pointer-events: none; transition: all 0.22s ease;
+  width: max-content; max-width: min(350px, 88vw); text-align: center;
+  box-shadow: 0 8px 22px rgba(58, 52, 56, 0.28);
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .empty-state { text-align: center; padding: 28px 16px; color: var(--text-muted); font-size: 13.5px; }

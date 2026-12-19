@@ -109,32 +109,47 @@ function normalizeParsedReceipt(raw) {
 }
 
 async function callGeminiDirect(base64Data, mimeType, apiKey) {
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: buildPrompt() },
-            { inline_data: { mime_type: mimeType, data: base64Data } },
+  const models = Array.from(
+    new Set([process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(Boolean))
+  );
+  let lastErr = null;
+  for (const model of models) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(new Error('timeout')), 14000);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: buildPrompt() },
+                { inline_data: { mime_type: mimeType, data: base64Data } },
+              ],
+            },
           ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`Gemini API (${res.status}): ${text.slice(0, 220)}`);
-  const json = JSON.parse(text);
-  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) throw new Error('Gemini 未回傳內容');
-  return { parsed: extractJsonObject(rawText), modelUsed: model };
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`Gemini ${model} (${res.status})`);
+      const json = JSON.parse(text);
+      const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error(`Gemini ${model}: empty`);
+      return { parsed: extractJsonObject(rawText), modelUsed: model };
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error('Gemini 讀單失敗');
 }
 
 async function callSingleOpenRouterModel(model, dataUrl, apiKey, signal) {
@@ -176,38 +191,55 @@ async function callSingleOpenRouterModel(model, dataUrl, apiKey, signal) {
   if (!rawText) throw new Error(`${shortName}: empty`);
   try {
     return { parsed: extractJsonObject(rawText), modelUsed: json?.model || model };
-  } catch (e) {
+  } catch {
     throw new Error(`${shortName}: bad JSON`);
   }
 }
 
-async function callOpenRouter(dataUrl, apiKey) {
-  const candidates = Array.from(
-    new Set(
-      [
-        process.env.OPENROUTER_MODEL,
-        'google/gemma-4-26b-a4b-it:free',
-        'google/gemma-4-31b-it:free',
-        'nvidia/nemotron-3.5-super-vl:free',
-        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
-        'openrouter/free',
-      ].filter(Boolean)
-    )
-  );
-
+async function raceOpenRouterWave(models, dataUrl, apiKey, timeoutMs) {
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(new Error('timeout')), 25000);
+  const timer = setTimeout(() => ac.abort(new Error('timeout')), timeoutMs);
   try {
     const winner = await Promise.any(
-      candidates.map((model) => callSingleOpenRouterModel(model, dataUrl, apiKey, ac.signal))
+      models.map((model) => callSingleOpenRouterModel(model, dataUrl, apiKey, ac.signal))
     );
     ac.abort();
     return winner;
-  } catch (aggErr) {
-    const errs = Array.isArray(aggErr?.errors) ? aggErr.errors.map((e) => e.message) : [aggErr?.message || 'unknown'];
-    throw new Error(`OpenRouter AI 讀單暫時繁忙（${errs.join('；')}），可重試或手動輸入`);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function callOpenRouter(dataUrl, apiKey) {
+  const wave1 = Array.from(
+    new Set(
+      [
+        process.env.OPENROUTER_MODEL,
+        'nvidia/nemotron-3.5-super-vl:free',
+        'google/gemma-4-26b-a4b-it:free',
+      ].filter(Boolean)
+    )
+  );
+  const wave2 = [
+    'google/gemma-4-31b-it:free',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'openrouter/free',
+  ].filter((m) => !wave1.includes(m));
+
+  const startMs = Date.now();
+  try {
+    return await raceOpenRouterWave(wave1, dataUrl, apiKey, 12000);
+  } catch {
+    // Brief pause before second wave so free-tier rate limits can recover
+    if (Date.now() - startMs < 11000) {
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    const remaining = Math.max(6000, 24000 - (Date.now() - startMs));
+    try {
+      return await raceOpenRouterWave(wave2.length ? wave2 : wave1, dataUrl, apiKey, remaining);
+    } catch {
+      throw new Error('免費 AI 伺服器啱啱塞車（429/503），請過幾秒再撳多次，或手動輸入');
+    }
   }
 }
 
@@ -233,13 +265,21 @@ export default async function handler(req, res) {
     if (!geminiKey && !openRouterKey) {
       return res.status(400).json({
         ok: false,
-        message: '未設定 OPENROUTER_API_KEY 或 GEMINI_API_KEY，請先喺 Vercel 環境變數加入 API Key，或直接手動輸入。',
+        message: '未設定 GEMINI_API_KEY 或 OPENROUTER_API_KEY，請先喺 Vercel 加入 API Key，或直接手動輸入。',
       });
     }
 
     let result;
     if (geminiKey) {
-      result = await callGeminiDirect(base64Data, mimeType, geminiKey);
+      try {
+        result = await callGeminiDirect(base64Data, mimeType, geminiKey);
+      } catch (gemErr) {
+        if (openRouterKey) {
+          result = await callOpenRouter(dataUrl, openRouterKey);
+        } else {
+          throw gemErr;
+        }
+      }
     } else {
       result = await callOpenRouter(dataUrl, openRouterKey);
     }
@@ -247,6 +287,6 @@ export default async function handler(req, res) {
     const normalized = normalizeParsedReceipt(result.parsed);
     return res.status(200).json({ ok: true, data: normalized, model: result.modelUsed });
   } catch (err) {
-    return res.status(500).json({ ok: false, message: err.message || 'AI 讀單失敗' });
+    return res.status(500).json({ ok: false, message: err.message || 'AI 讀單失敗，請重試或手動輸入' });
   }
 }
