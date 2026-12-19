@@ -207,8 +207,8 @@
       <button type="button" class="btn-excel" id="btnExportHome" onclick="window.__app.downloadExcel(this)">
         <span class="btn-excel-icon" aria-hidden="true">📊</span>
         <span class="btn-excel-text">
-          <strong>一鍵下載 Excel 總表 (.xlsx)</strong>
-          <small>一次睇晒：結算總覽・全部帳單・貨品明細・平數轉帳</small>
+          <strong>一鍵下載 Excel 總表＋圖表分析報表 (.xlsx)</strong>
+          <small>含 4 張自動圖表・結算總覽・全部帳單・貨品明細・平數轉帳</small>
         </span>
         <span class="btn-excel-arrow" aria-hidden="true">⬇</span>
       </button>
@@ -487,6 +487,9 @@
           <span id="statsRangeLabel">讀取中...</span>
           <span class="num" id="statsRangeTotal">HK$0.00</span>
         </div>
+        <button type="button" class="btn-excel-compact" id="btnExportStats" onclick="window.__app.downloadExcel(this)">
+          📥 下載完整 Excel 圖表分析報表 (.xlsx)
+        </button>
       </section>
 
       <!-- Produce Focus Card -->

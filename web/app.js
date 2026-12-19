@@ -1889,6 +1889,7 @@
       document.getElementById('btnExportTop'),
       document.getElementById('btnExportHome'),
       document.getElementById('btnExportHistory'),
+      document.getElementById('btnExportStats'),
     ].filter(Boolean);
     const origHtmlMap = new Map();
     allBtns.forEach((b) => {
@@ -1897,11 +1898,11 @@
     });
     if (triggerBtn && triggerBtn.id === 'btnExportHome') {
       const strong = triggerBtn.querySelector('strong');
-      if (strong) strong.textContent = '⏳ 正在產生 Excel 總表...';
-    } else if (triggerBtn && triggerBtn.id === 'btnExportHistory') {
-      triggerBtn.textContent = '⏳ 正在產生 Excel 總表...';
+      if (strong) strong.textContent = '⏳ 正在產生 Excel 圖表報表...';
+    } else if (triggerBtn && (triggerBtn.id === 'btnExportHistory' || triggerBtn.id === 'btnExportStats')) {
+      triggerBtn.textContent = '⏳ 正在產生 Excel 圖表報表...';
     }
-    showToast('📊 正在產生 Excel 總表...');
+    showToast('📊 正在產生 Excel 圖表分析報表...');
     try {
       const res = await fetch('/api/export', {
         method: 'GET',
@@ -1934,7 +1935,7 @@
         URL.revokeObjectURL(url);
         a.remove();
       }, 2000);
-      showToast('✅ 已下載 Excel 總表（4 個工作表）！');
+      showToast('✅ 已下載 Excel 總表（5 個工作表・含 4 張圖表）！');
     } catch (err) {
       showToast('⚠️ ' + (err.message || '下載 Excel 失敗，請重試'));
     } finally {
