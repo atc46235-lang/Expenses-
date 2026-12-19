@@ -118,6 +118,9 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button class="icon-btn" id="btnExportTop" title="下載 Excel 總表 (.xlsx)" aria-label="下載 Excel 總表" onclick="window.__app.downloadExcel(this)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
         <button class="icon-btn" id="btnNotifyBell" title="平數通知" aria-label="平數通知">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span id="bellBadge" class="bell-badge hidden">0</span>
@@ -200,6 +203,15 @@
           <span class="net-badge net-zero num" id="samanthaNetBadge">已清數</span>
         </div>
       </section>
+
+      <button type="button" class="btn-excel" id="btnExportHome" onclick="window.__app.downloadExcel(this)">
+        <span class="btn-excel-icon" aria-hidden="true">📊</span>
+        <span class="btn-excel-text">
+          <strong>一鍵下載 Excel 總表 (.xlsx)</strong>
+          <small>一次睇晒：結算總覽・全部帳單・貨品明細・平數轉帳</small>
+        </span>
+        <span class="btn-excel-arrow" aria-hidden="true">⬇</span>
+      </button>
 
       <section class="card">
         <div class="card-title">
@@ -380,6 +392,9 @@
           <button type="button" class="chip" data-tfilter="dining">🍽️ 餐廳食飯</button>
           <button type="button" class="chip" data-tfilter="utility">⚡ 水電煤單</button>
         </div>
+        <button type="button" class="btn-excel-compact" id="btnExportHistory" onclick="window.__app.downloadExcel(this)">
+          📥 下載完整 Excel 總表 (.xlsx)
+        </button>
       </div>
       <section class="card"><div id="historyList"></div></section>
     </main>

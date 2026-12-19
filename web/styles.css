@@ -1321,5 +1321,86 @@ html, body {
 .status-pill.pending { background: #FFF2D6; color: #9A5513; }
 .status-pill.confirmed { background: var(--green-bg); color: var(--green-text); }
 
+/* Excel Export Buttons */
+.btn-excel {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  margin-bottom: 13px;
+  border-radius: var(--radius);
+  border: 1.5px solid rgba(29, 122, 79, 0.25);
+  background: linear-gradient(135deg, #EFFBF4 0%, #E0F6EA 100%);
+  color: #165B3B;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(29, 122, 79, 0.10);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s;
+}
+.btn-excel:active { transform: scale(0.975); }
+.btn-excel:disabled { opacity: 0.65; cursor: wait; }
+.btn-excel-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #1E8E5A 0%, #2CB574 100%);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(30, 142, 90, 0.24);
+}
+.btn-excel-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.btn-excel-text strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #145335;
+}
+.btn-excel-text small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2E7A56;
+  line-height: 1.3;
+}
+.btn-excel-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1D7A4F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.btn-excel-compact {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(29, 122, 79, 0.28);
+  background: linear-gradient(135deg, #EFFBF4 0%, #E0F6EA 100%);
+  color: #145335;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s;
+}
+.btn-excel-compact:active { transform: scale(0.97); }
+.btn-excel-compact:disabled { opacity: 0.65; cursor: wait; }
+
 
 

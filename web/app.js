@@ -1877,6 +1877,75 @@
     }
   });
 
+  let isExportingExcel = false;
+  async function downloadExcel(triggerBtn) {
+    if (isExportingExcel) return;
+    if (!state.password) {
+      showToast('請先登入先可以下載 Excel');
+      return;
+    }
+    isExportingExcel = true;
+    const allBtns = [
+      document.getElementById('btnExportTop'),
+      document.getElementById('btnExportHome'),
+      document.getElementById('btnExportHistory'),
+    ].filter(Boolean);
+    const origHtmlMap = new Map();
+    allBtns.forEach((b) => {
+      b.disabled = true;
+      origHtmlMap.set(b, b.innerHTML);
+    });
+    if (triggerBtn && triggerBtn.id === 'btnExportHome') {
+      const strong = triggerBtn.querySelector('strong');
+      if (strong) strong.textContent = '⏳ 正在產生 Excel 總表...';
+    } else if (triggerBtn && triggerBtn.id === 'btnExportHistory') {
+      triggerBtn.textContent = '⏳ 正在產生 Excel 總表...';
+    }
+    showToast('📊 正在產生 Excel 總表...');
+    try {
+      const res = await fetch('/api/export', {
+        method: 'GET',
+        headers: {
+          'x-app-password': state.password,
+          'x-app-user': state.currentUser || 'Anson',
+        },
+      });
+      if (res.status === 401) {
+        showToast('密碼已失效，請重新登入');
+        return;
+      }
+      if (!res.ok) {
+        let msg = '下載 Excel 失敗';
+        try {
+          const errJson = await res.json();
+          if (errJson && errJson.message) msg = errJson.message;
+        } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const filename = `豬豬屋企記帳本_${todayLocal()}.xlsx`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+        a.remove();
+      }, 2000);
+      showToast('✅ 已下載 Excel 總表（4 個工作表）！');
+    } catch (err) {
+      showToast('⚠️ ' + (err.message || '下載 Excel 失敗，請重試'));
+    } finally {
+      isExportingExcel = false;
+      allBtns.forEach((b) => {
+        b.disabled = false;
+        if (origHtmlMap.has(b)) b.innerHTML = origHtmlMap.get(b);
+      });
+    }
+  }
+
   window.__app = {
     switchTab,
     openDetail,
@@ -1887,6 +1956,7 @@
     deleteTransfer,
     confirmTransfer,
     selectCat,
+    downloadExcel,
   };
 
   // Init
