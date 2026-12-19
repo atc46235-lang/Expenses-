@@ -424,7 +424,7 @@ export async function computeLedger(currentUser = 'Anson') {
       currency: 'HK$',
       splitRule: '50/50',
       syncedAt: `${nowHKFormatted()} HKT`,
-      aiEnabled: Boolean(process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY),
+      aiEnabled: Boolean(process.env.ZAI_API_KEY || process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY),
       pendingCount: pendingTransfers.length,
       pendingForMeCount,
     },

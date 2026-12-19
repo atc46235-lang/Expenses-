@@ -243,6 +243,66 @@ async function callOpenRouter(dataUrl, apiKey) {
   }
 }
 
+async function callZai(dataUrl, apiKey) {
+  const model = process.env.ZAI_MODEL || 'glm-4.6v-flash';
+  const endpoints = [
+    process.env.ZAI_BASE_URL
+      ? `${String(process.env.ZAI_BASE_URL).replace(/\/+$/, '')}/chat/completions`
+      : 'https://api.z.ai/api/paas/v4/chat/completions',
+    'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+  ];
+
+  let lastErr = null;
+  for (const endpoint of Array.from(new Set(endpoints))) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(new Error('timeout')), 18000);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        signal: ac.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: 2048,
+          thinking: { type: 'disabled' },
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'image_url', image_url: { url: dataUrl } },
+                { type: 'text', text: buildPrompt() },
+              ],
+            },
+          ],
+        }),
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        lastErr = new Error(`Z.AI (${res.status}): ${text.slice(0, 140)}`);
+        // Only try secondary domain if auth/endpoint mismatch (401/403/404)
+        if (res.status === 401 || res.status === 403 || res.status === 404) continue;
+        throw lastErr;
+      }
+      const json = JSON.parse(text);
+      const content = json?.choices?.[0]?.message?.content;
+      const rawText = Array.isArray(content)
+        ? content.map((c) => c.text || '').join('\n')
+        : String(content || '');
+      if (!rawText) throw new Error('Z.AI 未回傳內容');
+      return { parsed: extractJsonObject(rawText), modelUsed: json?.model || `zai/${model}` };
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error('Z.AI 讀單失敗');
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, message: 'Method not allowed' });
@@ -259,29 +319,34 @@ export default async function handler(req, res) {
     const mimeType = m[1];
     const base64Data = m[2];
 
+    const zaiKey = String(process.env.ZAI_API_KEY || '').trim();
     const geminiKey = String(process.env.GEMINI_API_KEY || '').trim();
     const openRouterKey = String(process.env.OPENROUTER_API_KEY || '').trim();
 
-    if (!geminiKey && !openRouterKey) {
+    if (!zaiKey && !geminiKey && !openRouterKey) {
       return res.status(400).json({
         ok: false,
-        message: '未設定 GEMINI_API_KEY 或 OPENROUTER_API_KEY，請先喺 Vercel 加入 API Key，或直接手動輸入。',
+        message: '未設定 ZAI_API_KEY 或 OPENROUTER_API_KEY，請先喺 Vercel 加入 API Key，或直接手動輸入。',
       });
     }
 
-    let result;
-    if (geminiKey) {
+    const providers = [];
+    if (zaiKey) providers.push(() => callZai(dataUrl, zaiKey));
+    if (geminiKey) providers.push(() => callGeminiDirect(base64Data, mimeType, geminiKey));
+    if (openRouterKey) providers.push(() => callOpenRouter(dataUrl, openRouterKey));
+
+    let result = null;
+    let lastErr = null;
+    for (const runProvider of providers) {
       try {
-        result = await callGeminiDirect(base64Data, mimeType, geminiKey);
-      } catch (gemErr) {
-        if (openRouterKey) {
-          result = await callOpenRouter(dataUrl, openRouterKey);
-        } else {
-          throw gemErr;
-        }
+        result = await runProvider();
+        break;
+      } catch (err) {
+        lastErr = err;
       }
-    } else {
-      result = await callOpenRouter(dataUrl, openRouterKey);
+    }
+    if (!result) {
+      throw lastErr || new Error('AI 讀單暫時繁忙，請過幾秒再試或手動輸入');
     }
 
     const normalized = normalizeParsedReceipt(result.parsed);
